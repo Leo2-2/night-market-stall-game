@@ -36,7 +36,7 @@ export const STALL_LEVELS: readonly StallLevelConfig[] = [
     atmosphereDesc: '餐车亮灯窗、铁板飘出滋啦白烟粒子、路人逛夜市剪影',
     themeColor: '#FF8A3D',
     accentColor: '#5CE69A',
-    visualImplemented: false,
+    visualImplemented: true,
   },
   {
     level: 4,
@@ -47,7 +47,7 @@ export const STALL_LEVELS: readonly StallLevelConfig[] = [
     atmosphereDesc: '赛博暖色中式霓虹灯牌、排队小围栏、人声鼎沸热闹氛围',
     themeColor: '#FF5E7E',
     accentColor: '#4DD0E1',
-    visualImplemented: false,
+    visualImplemented: true,
   },
   {
     level: 5,
@@ -58,7 +58,7 @@ export const STALL_LEVELS: readonly StallLevelConfig[] = [
     atmosphereDesc: '巨型发光大排档门头、满桌举杯氛围、庆典烟花与食神徽章',
     themeColor: '#FFD54F',
     accentColor: '#FF5E7E',
-    visualImplemented: false,
+    visualImplemented: true,
   },
 ] as const;
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
-import { FOOD_CATEGORY_LABELS, PHASE1_FOODS_LIST } from '../data/foodsMeta';
-import type { FoodId } from '../types/game';
+import { FOOD_CATEGORY_LABELS, IMPLEMENTED_FOODS_LIST } from '../data/foodsMeta';
+import type { FoodCategory, FoodId } from '../types/game';
 import { FoodSticker } from './FoodSticker';
 
 /** FoodCodexModal 对外 Props 接口 */
@@ -15,12 +15,23 @@ export interface FoodCodexModalProps {
 }
 
 type CodexFilter = 'all' | 'unlocked' | 'locked';
+type CategoryFilter = 'all' | FoodCategory;
+
+const CATEGORY_TABS: readonly { key: CategoryFilter; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'bbq', label: FOOD_CATEGORY_LABELS.bbq },
+  { key: 'fried', label: FOOD_CATEGORY_LABELS.fried },
+  { key: 'dish', label: FOOD_CATEGORY_LABELS.dish },
+  { key: 'staple', label: FOOD_CATEGORY_LABELS.staple },
+  { key: 'drink', label: FOOD_CATEGORY_LABELS.drink },
+  { key: 'dessert', label: FOOD_CATEGORY_LABELS.dessert },
+] as const;
 
 const CODEX_STYLES = `
 .nm-codex-overlay {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 1010;
   background: rgba(7, 10, 22, 0.78);
   backdrop-filter: blur(6px);
   display: flex;
@@ -136,6 +147,33 @@ const CODEX_STYLES = `
   border-color: rgba(77, 208, 225, 0.55);
   background: rgba(77, 208, 225, 0.2);
   color: #e8fdff;
+}
+
+.nm-codex-cat-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.nm-codex-cat-btn {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 248, 235, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--nm-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: all 140ms ease;
+}
+
+.nm-codex-cat-btn--active {
+  border-color: rgba(255, 213, 79, 0.7);
+  background: rgba(255, 183, 77, 0.22);
+  color: #ffe8a3;
 }
 
 .nm-codex-scroll {
@@ -289,7 +327,7 @@ const CODEX_STYLES = `
 `;
 
 /**
- * 美食图鉴弹窗（展示第一阶段 10 道国民夜市小吃）
+ * 美食图鉴弹窗（展示当前已实装的 17 道国民夜市小吃，支持状态与分类组合筛选）
  */
 export function FoodCodexModal({
   open,
@@ -299,6 +337,7 @@ export function FoodCodexModal({
   onGoToWeek,
 }: FoodCodexModalProps) {
   const [filter, setFilter] = useState<CodexFilter>('all');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
 
   useEffect(() => {
     if (!open) return;
@@ -313,9 +352,9 @@ export function FoodCodexModal({
 
   const unlockedSet = useMemo(() => new Set<string>(unlockedFoods), [unlockedFoods]);
 
-  const totalCount = PHASE1_FOODS_LIST.length;
+  const totalCount = IMPLEMENTED_FOODS_LIST.length;
   const unlockedCount = useMemo(
-    () => PHASE1_FOODS_LIST.filter((f) => unlockedSet.has(f.id)).length,
+    () => IMPLEMENTED_FOODS_LIST.filter((f) => unlockedSet.has(f.id)).length,
     [unlockedSet]
   );
   const lockedCount = totalCount - unlockedCount;
@@ -323,7 +362,7 @@ export function FoodCodexModal({
 
   const totalSold = useMemo(
     () =>
-      PHASE1_FOODS_LIST.reduce((sum, food) => {
+      IMPLEMENTED_FOODS_LIST.reduce((sum, food) => {
         const count = soldCounts[food.id] ?? 0;
         return sum + (count > 0 ? count : 0);
       }, 0),
@@ -331,14 +370,13 @@ export function FoodCodexModal({
   );
 
   const visibleFoods = useMemo(() => {
-    if (filter === 'unlocked') {
-      return PHASE1_FOODS_LIST.filter((food) => unlockedSet.has(food.id));
-    }
-    if (filter === 'locked') {
-      return PHASE1_FOODS_LIST.filter((food) => !unlockedSet.has(food.id));
-    }
-    return PHASE1_FOODS_LIST;
-  }, [filter, unlockedSet]);
+    return IMPLEMENTED_FOODS_LIST.filter((food) => {
+      if (filter === 'unlocked' && !unlockedSet.has(food.id)) return false;
+      if (filter === 'locked' && unlockedSet.has(food.id)) return false;
+      if (categoryFilter !== 'all' && food.category !== categoryFilter) return false;
+      return true;
+    });
+  }, [filter, categoryFilter, unlockedSet]);
 
   if (!open) return null;
 
@@ -442,14 +480,48 @@ export function FoodCodexModal({
               未解锁 ({lockedCount})
             </button>
           </div>
+
+          <div
+            className="nm-codex-cat-filters"
+            role="tablist"
+            aria-label="菜品分类筛选"
+            data-testid="codex-category-filters"
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const active = categoryFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`codex-cat-${tab.key}`}
+                  className={[
+                    'nm-codex-cat-btn',
+                    active ? 'nm-codex-cat-btn--active' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setCategoryFilter(tab.key);
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </header>
 
         <div className="nm-codex-scroll">
           {visibleFoods.length === 0 ? (
             <div className="nm-codex-empty">
-              {filter === 'unlocked'
-                ? '还没点亮任何美食卡片，快去出摊通关解锁吧！'
-                : '太强啦！第一阶段 10 道美食图鉴已全部集齐！'}
+              {categoryFilter !== 'all'
+                ? '该分类下暂无符合当前解锁状态的美食卡片'
+                : filter === 'unlocked'
+                  ? '还没点亮任何美食卡片，快去出摊通关解锁吧！'
+                  : `太强啦！当前 ${totalCount} 道美食图鉴已全部集齐！`}
             </div>
           ) : (
             <div className="nm-codex-grid">
@@ -531,7 +603,7 @@ export function FoodCodexModal({
         </div>
 
         <footer className="nm-codex-footer">
-          第二阶段将陆续上新至 24 道国民夜市小吃，敬请期待
+          第二阶段下半程将陆续上新至 24 道国民夜市小吃，敬请期待
         </footer>
       </div>
     </div>

@@ -453,7 +453,7 @@ export const FlyingFoodLayer = forwardRef<FlyingFoodLayerHandle>(
                 ? window.innerWidth
                 : 390;
           // 优先相对 .nm-stage 舞台做安全边界夹紧，同时兼容手机全屏与 PC 9:16 居中展示
-          const pad = Math.min(96, Math.max(66, Math.round(options.text.length * 8.5 + 14)));
+          const pad = Math.min(110, Math.max(66, Math.round(options.text.length * 9 + 16)));
           const safeX = Math.max(minBound + pad, Math.min(maxBound - pad, options.x));
           const toast: ActiveToast = {
             id,

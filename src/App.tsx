@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FOOD_STICKER_IMAGES } from './assets/foods/foodStickers';
 import {
+  BLOGGER_AVATAR_IMAGE,
+  BLOGGER_STANDEE_IMAGE,
   DELIVERY_AVATAR_IMAGE,
   DELIVERY_STANDEE_IMAGE,
+  FOODIE_AVATAR_IMAGE,
+  FOODIE_STANDEE_IMAGE,
   NORMAL_AVATAR_IMAGES,
   NORMAL_STANDEE_IMAGES,
   STALL_BACKDROP_IMAGES,
@@ -13,7 +17,7 @@ import { GameBoardView } from './components/GameBoardView';
 import { HomeView, type HomeWeekSummary } from './components/HomeView';
 import { ResultModal } from './components/ResultModal';
 import { StallUpgradeModal } from './components/StallUpgradeModal';
-import { PHASE1_WEEKS_CONFIG, getWeekConfig } from './data/weeksConfig';
+import { getImplementedWeeks, getWeekConfig } from './data/weeksConfig';
 import { AssetGalleryDev } from './pages/AssetGalleryDev';
 import { syncAudioWithProgress, useProgressStore } from './store/progressStore';
 import type { GameState, RecordClearResult, StallLevel } from './types/game';
@@ -43,6 +47,13 @@ const WEEK_HIGHLIGHT_TAGS: Record<number, string> = {
   1: '新手友好',
   2: '临时加盘',
   3: '外卖小哥',
+  4: '颠勺洗牌',
+  5: '6层叠放',
+  6: '大胃王',
+  7: '吆喝叫号',
+  8: '7层挑战',
+  9: '8层深叠',
+  10: '美食博主',
 };
 
 function isDevAssetsRoute(): boolean {
@@ -76,8 +87,12 @@ export default function App() {
       ...Object.values(STALL_BACKDROP_IMAGES),
       ...NORMAL_AVATAR_IMAGES,
       DELIVERY_AVATAR_IMAGE,
+      FOODIE_AVATAR_IMAGE,
+      BLOGGER_AVATAR_IMAGE,
       ...NORMAL_STANDEE_IMAGES,
       DELIVERY_STANDEE_IMAGE,
+      FOODIE_STANDEE_IMAGE,
+      BLOGGER_STANDEE_IMAGE,
     ].filter((u): u is string => Boolean(u));
 
     for (const url of assetUrls) {
@@ -94,7 +109,7 @@ export default function App() {
 
   const homeWeeks = useMemo<HomeWeekSummary[]>(
     () =>
-      PHASE1_WEEKS_CONFIG.map((cfg) => ({
+      getImplementedWeeks().map((cfg) => ({
         week: cfg.week,
         title: cfg.title,
         subtitle: cfg.subtitle,

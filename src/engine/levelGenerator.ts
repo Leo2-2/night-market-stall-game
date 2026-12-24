@@ -8,6 +8,8 @@ import type {
 import { PHASE1_FOOD_IDS } from '../data/foodsMeta';
 import { getWeekConfig } from '../data/weeksConfig';
 import {
+  BOARD_LOGICAL_HEIGHT,
+  BOARD_LOGICAL_WIDTH,
   TILE_WIDTH,
   computeTransitiveCoverCounts,
   doSameLayerTilesOverlap,
@@ -44,6 +46,16 @@ const NORMAL_LINES: readonly string[] = [
 const DELIVERY_LINES: readonly string[] = [
   '老板快点！这单超时要扣钱啦！',
   '哥们儿救急，电梯口还停着车呢！',
+];
+
+const FOODIE_LINES: readonly string[] = [
+  '刚下班饿疯了，给我整顿硬的！',
+  '今天胃口大开，这几样全给我来齐！',
+];
+
+const BLOGGER_LINES: readonly string[] = [
+  '家人们谁懂啊，得按这个顺序吃才正宗！',
+  '先拍个开箱，老板按①②③顺序上菜哦~',
 ];
 
 const NORMAL_AVATARS = ['normal_1', 'normal_2', 'normal_3', 'normal_4'] as const;
@@ -106,32 +118,40 @@ export function verifyLevelBalance(level: GeneratedLevel): {
   return { balanced, boardCounts, orderCounts, diffs };
 }
 
-/** 为单层槽位施加轻微错落抖动与旋转角（严格保证同层互不压盖） */
+/** 为单层槽位施加较大随机抖动与自然歪斜角（严格保证同层互不压盖） */
 function applyOrganicJitter(
   rawSlots: readonly { x: number; y: number; layer: number }[],
   rng: () => number,
-  maxJitter: number
+  maxJitterX: number,
+  maxJitterY = maxJitterX,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number } = {
+    minX: 11,
+    maxX: BOARD_LOGICAL_WIDTH - 11,
+    minY: 11,
+    maxY: BOARD_LOGICAL_HEIGHT - 11,
+  }
 ): SlotTemplate[] {
   const placed: SlotTemplate[] = [];
 
   for (const base of rawSlots) {
-    const rotation = Math.round((rng() * 20 - 10) * 10) / 10;
-    let chosenX = base.x;
-    let chosenY = base.y;
+    // 扩大旋转角到 -30° ~ +30°，营造真实夜市随手堆放的杂乱烟火气
+    const rotation = Math.round((rng() * 60 - 30) * 10) / 10;
+    let chosenX = Math.max(bounds.minX, Math.min(bounds.maxX, base.x));
+    let chosenY = Math.max(bounds.minY, Math.min(bounds.maxY, base.y));
 
-    for (let attempt = 0; attempt < 8; attempt += 1) {
+    for (let attempt = 0; attempt < 24; attempt += 1) {
       const candidateX =
-        Math.round((base.x + (rng() * 2 - 1) * maxJitter) * 10) / 10;
+        Math.round((base.x + (rng() * 2 - 1) * maxJitterX) * 10) / 10;
       const candidateY =
-        Math.round((base.y + (rng() * 2 - 1) * maxJitter) * 10) / 10;
+        Math.round((base.y + (rng() * 2 - 1) * maxJitterY) * 10) / 10;
 
-      const clampedX = Math.max(12, Math.min(88, candidateX));
-      const clampedY = Math.max(14, Math.min(86, candidateY));
+      const clampedX = Math.max(bounds.minX, Math.min(bounds.maxX, candidateX));
+      const clampedY = Math.max(bounds.minY, Math.min(bounds.maxY, candidateY));
 
       const collides = placed.some(
         (p) =>
           p.layer === base.layer &&
-          doSameLayerTilesOverlap({ x: p.x, y: p.y }, { x: clampedX, y: clampedY }, TILE_WIDTH + 0.2)
+          doSameLayerTilesOverlap({ x: p.x, y: p.y }, { x: clampedX, y: clampedY }, TILE_WIDTH + 0.25)
       );
 
       if (!collides) {
@@ -153,195 +173,287 @@ function applyOrganicJitter(
 }
 
 /**
- * 构建精调错位压盖槽位模板：
- * - W1 (30, 3L): L1=12 (4×3), L2=10 (3-4-3), L3=8 (4-4)
- * - W2 (40, 4L): L1=12 (4×3), L2=11 (4-3-4), L3=10 (3-4-3), L4=7 (2-3-2)
- * - W3 (47, 5L): L1=12 (4×3), L2=11 (4-3-4), L3=10 (3-4-3), L4=8 (3-2-3), L5=6 (3-3)
+ * 有机杂乱散堆生成器（Organic Clutter Scatter）：
+ * - 彻底打破横平竖直的网格队列，让每层食材高低参差、错落歪斜堆叠；
+ * - 底层铺满整个紧致框内 [11..89] × [11..57]，彻底消除上下大片空位；
+ * - 中高层自然偏心叠压在已有下层食材上，确保清晰叠层感且同层绝不重叠。
+ */
+function buildOrganicLayerSlots(
+  layerCounts: readonly number[],
+  rng: () => number
+): SlotTemplate[] {
+  const placed: SlotTemplate[] = [];
+  const totalLayers = layerCounts.length;
+  const minSpacing = TILE_WIDTH + 0.3;
+
+  for (let lIdx = 0; lIdx < totalLayers; lIdx += 1) {
+    const layer = lIdx + 1;
+    const targetCount = layerCounts[lIdx];
+    const progress = totalLayers <= 1 ? 0 : lIdx / (totalLayers - 1);
+
+    // 底层贴近四边铺满框内，高层略微自然收拢但仍保留足够覆盖面，避免边缘大片裸露
+    const padX = 11 + progress * 4.2;
+    const padY = 11 + progress * 2.4;
+    const minX = padX;
+    const maxX = BOARD_LOGICAL_WIDTH - padX;
+    const minY = padY;
+    const maxY = BOARD_LOGICAL_HEIGHT - padY;
+
+    const layerPlaced: SlotTemplate[] = [];
+    const lowerTiles = placed.filter((p) => p.layer < layer);
+
+    // 追踪下层已被当前或更高层覆盖的次数，优先偏心压盖尚未被压住的下层食材
+    const coverCountByLowerIdx = new Array<number>(lowerTiles.length).fill(0);
+    for (let li = 0; li < lowerTiles.length; li += 1) {
+      const low = lowerTiles[li];
+      for (const other of placed) {
+        if (other.layer > low.layer && Math.hypot(other.x - low.x, other.y - low.y) <= 13.5) {
+          coverCountByLowerIdx[li] += 1;
+        }
+      }
+    }
+
+    const canPlace = (x: number, y: number): boolean =>
+      !layerPlaced.some((p) => doSameLayerTilesOverlap(p, { x, y }, minSpacing));
+
+    const scoreCandidate = (x: number, y: number, idxInLayer: number): number => {
+      let score = rng() * 5.5;
+
+      // 惩罚同层与已有食材对齐同一横行/竖列，彻底打散网格感
+      for (const p of layerPlaced) {
+        const dx = Math.abs(p.x - x);
+        const dy = Math.abs(p.y - y);
+        if (dx < 3.5) score -= 9;
+        if (dy < 3.0) score -= 9;
+      }
+
+      if (layer === 1) {
+        // 底层前几个刻意往上下边缘带与四角自然撒点，确保框内上下满满当当不留空带
+        const edgeBand = idxInLayer % 4;
+        if (edgeBand === 0 && y < minY + 6.5) score += 16;
+        else if (edgeBand === 1 && y > maxY - 6.5) score += 16;
+        else if (edgeBand === 2 && (x < minX + 11 || x > maxX - 11)) score += 10;
+      } else if (lowerTiles.length > 0) {
+        // 高层优先偏心压住尚未被覆盖的下层食材（中心距 4.5~12.5），保持清晰错位叠压与适度博弈张力
+        let coverScore = -16;
+        let freshHits = 0;
+        let totalHits = 0;
+        for (let li = 0; li < lowerTiles.length; li += 1) {
+          const low = lowerTiles[li];
+          const dist = Math.hypot(low.x - x, low.y - y);
+          if (dist >= 4.0 && dist <= 12.8) {
+            totalHits += 1;
+            const isUncovered = coverCountByLowerIdx[li] === 0;
+            if (isUncovered) freshHits += 1;
+            const local = (isUncovered ? 18 : 9) - Math.abs(dist - 8.2);
+            if (local > coverScore) coverScore = local;
+          } else if (dist < 4.0) {
+            coverScore = Math.max(coverScore, coverCountByLowerIdx[li] === 0 ? 8 : 3);
+          }
+        }
+        score += coverScore + Math.min(freshHits, 3) * 10 + Math.min(totalHits, 3) * 3;
+      }
+
+      return score;
+    };
+
+    // 第一阶段：随机投掷 Best-Candidate 散点
+    for (let i = 0; i < targetCount; i += 1) {
+      let best: { x: number; y: number; score: number } | null = null;
+      const trials = 46;
+
+      // 优先围绕目前仍未被盖住的下层食材撒点
+      const exposedIndices: number[] = [];
+      for (let li = 0; li < lowerTiles.length; li += 1) {
+        if (coverCountByLowerIdx[li] === 0) exposedIndices.push(li);
+      }
+
+      for (let t = 0; t < trials; t += 1) {
+        let cx: number;
+        let cy: number;
+
+        if (layer > 1 && lowerTiles.length > 0 && t < 32) {
+          const anchor =
+            exposedIndices.length > 0 && t < 24
+              ? lowerTiles[exposedIndices[Math.floor(rng() * exposedIndices.length)]]
+              : lowerTiles[Math.floor(rng() * lowerTiles.length)];
+          const angle = rng() * Math.PI * 2;
+          const radius = 4.5 + rng() * 8.0;
+          cx = anchor.x + Math.cos(angle) * radius;
+          cy = anchor.y + Math.sin(angle) * radius;
+        } else {
+          cx = minX + rng() * (maxX - minX);
+          cy = minY + rng() * (maxY - minY);
+        }
+
+        cx = Math.round(Math.max(minX, Math.min(maxX, cx)) * 10) / 10;
+        cy = Math.round(Math.max(minY, Math.min(maxY, cy)) * 10) / 10;
+
+        if (!canPlace(cx, cy)) continue;
+        const sc = scoreCandidate(cx, cy, i);
+        if (!best || sc > best.score) {
+          best = { x: cx, y: cy, score: sc };
+        }
+      }
+
+      if (best) {
+        const rotation = Math.round((rng() * 62 - 31) * 10) / 10;
+        layerPlaced.push({ x: best.x, y: best.y, layer, rotation });
+        for (let li = 0; li < lowerTiles.length; li += 1) {
+          if (Math.hypot(lowerTiles[li].x - best.x, lowerTiles[li].y - best.y) <= 13.0) {
+            coverCountByLowerIdx[li] += 1;
+          }
+        }
+      }
+    }
+
+    // 兜底：若极少数密集层随机撒点缺 1~2 格，从强扰动宽展锚点补齐，确保 100% 满额且无同层重叠
+    if (layerPlaced.length < targetCount) {
+      const denseMode = totalLayers > 5 || layerCounts.some((c) => c >= 13);
+      const cols = targetCount >= 13 ? 5 : targetCount >= 7 ? 4 : 3;
+      const rows = Math.ceil(targetCount / cols);
+      const fallbackCenters: { x: number; y: number }[] = [];
+      for (let r = 0; r < rows; r += 1) {
+        const yBase = rows <= 1 ? (minY + maxY) / 2 : minY + ((maxY - minY) / (rows - 1)) * r;
+        for (let c = 0; c < cols; c += 1) {
+          const xBase = minX + ((maxX - minX) / (cols - 1)) * c;
+          fallbackCenters.push({ x: xBase, y: yBase });
+        }
+      }
+      shuffleInPlace(fallbackCenters, rng);
+
+      const maxFallbackAttempts = denseMode ? 24 : 20;
+      for (const anchor of fallbackCenters) {
+        if (layerPlaced.length >= targetCount) break;
+        for (let attempt = 0; attempt < maxFallbackAttempts; attempt += 1) {
+          const jx = attempt === 0 ? (rng() * 2 - 1) * 4.5 : (rng() * 2 - 1) * 6.5;
+          const jy = attempt === 0 ? (rng() * 2 - 1) * 3.5 : (rng() * 2 - 1) * 5.0;
+          const cx = Math.round(Math.max(minX, Math.min(maxX, anchor.x + jx)) * 10) / 10;
+          const cy = Math.round(Math.max(minY, Math.min(maxY, anchor.y + jy)) * 10) / 10;
+          if (canPlace(cx, cy)) {
+            const rotation = Math.round((rng() * 62 - 31) * 10) / 10;
+            layerPlaced.push({ x: cx, y: cy, layer, rotation });
+            break;
+          }
+        }
+      }
+
+      // 细粒度空闲点扫描补全（仅 W4+ 密集层启用，保持 W1~W3 既有随机数流完全一致）
+      if (denseMode && layerPlaced.length < targetCount) {
+        const fineCandidates: { x: number; y: number }[] = [];
+        for (let fx = minX; fx <= maxX + 0.01; fx += 2.0) {
+          for (let fy = minY; fy <= maxY + 0.01; fy += 2.0) {
+            fineCandidates.push({
+              x: Math.round(Math.min(maxX, fx) * 10) / 10,
+              y: Math.round(Math.min(maxY, fy) * 10) / 10,
+            });
+          }
+        }
+        shuffleInPlace(fineCandidates, rng);
+        for (const pt of fineCandidates) {
+          if (layerPlaced.length >= targetCount) break;
+          if (canPlace(pt.x, pt.y)) {
+            const rotation = Math.round((rng() * 62 - 31) * 10) / 10;
+            layerPlaced.push({ x: pt.x, y: pt.y, layer, rotation });
+          }
+        }
+      }
+
+      // 极端情况再以精确无扰动网格补全剩余极少槽位
+      if (layerPlaced.length < targetCount) {
+        layerPlaced.length = 0;
+        const raw: { x: number; y: number; layer: number }[] = [];
+        for (let i = 0; i < targetCount; i += 1) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const rowCols = r === rows - 1 ? targetCount - r * cols : cols;
+          const x = rowCols === 1 ? (minX + maxX) / 2 : minX + ((maxX - minX) / (rowCols - 1)) * c;
+          const y = rows === 1 ? (minY + maxY) / 2 : minY + ((maxY - minY) / (rows - 1)) * r;
+          raw.push({
+            x: denseMode ? Math.round(x * 10) / 10 : x,
+            y: denseMode ? Math.round(y * 10) / 10 : y,
+            layer,
+          });
+        }
+        const safeJitterX = denseMode && cols >= 5 ? 0.8 : denseMode ? 3.2 : 3.8;
+        const safeJitterY = denseMode && rows >= 3 ? 2.2 : 2.8;
+        layerPlaced.push(
+          ...applyOrganicJitter(raw, rng, safeJitterX, safeJitterY, { minX, maxX, minY, maxY })
+        );
+      }
+    }
+
+    placed.push(...layerPlaced);
+  }
+
+  return placed;
+}
+
+/**
+ * 构建有机杂乱错位压盖槽位：
+ * - W1 (30, 3L): L1=12, L2=10, L3=8
+ * - W2 (40, 4L): L1=12, L2=11, L3=10, L4=7
+ * - W3 (47, 5L): L1=12, L2=11, L3=10, L4=8, L5=6
+ * - W4~W10 (52~80, 5~8L): 底宽顶窄逐层收拢，开局顶层露出约 7~11 个
  */
 function buildSlotTemplates(
   totalTiles: number,
   layerCount: number,
   rng: () => number
 ): SlotTemplate[] {
-  const raw: { x: number; y: number; layer: number }[] = [];
-
   if (totalTiles === 30 && layerCount === 3) {
-    // 第 1 周：三层舒展错位阵（L1=12, L2=10, L3=8）
-    const l1: [number, number][] = [
-      [17, 24], [39, 24], [61, 24], [83, 24],
-      [17, 50], [39, 50], [61, 50], [83, 50],
-      [17, 76], [39, 76], [61, 76], [83, 76],
-    ];
-    const l2: [number, number][] = [
-      [28, 30], [50, 30], [72, 30],
-      [18, 50], [39.3, 50], [60.7, 50], [82, 50],
-      [28, 70], [50, 70], [72, 70],
-    ];
-    const l3: [number, number][] = [
-      [20, 39], [40, 39], [60, 39], [80, 39],
-      [20, 61], [40, 61], [60, 61], [80, 61],
-    ];
-    for (const [x, y] of l1) raw.push({ x, y, layer: 1 });
-    for (const [x, y] of l2) raw.push({ x, y, layer: 2 });
-    for (const [x, y] of l3) raw.push({ x, y, layer: 3 });
-    return applyOrganicJitter(raw, rng, 0.65);
+    return buildOrganicLayerSlots([12, 10, 8], rng);
   }
 
   if (totalTiles === 40 && layerCount === 4) {
-    // 第 2 周：四层阶梯错位阵（L1=12, L2=11, L3=10, L4=7）
-    const l1: [number, number][] = [
-      [17, 22], [39, 22], [61, 22], [83, 22],
-      [17, 50], [39, 50], [61, 50], [83, 50],
-      [17, 78], [39, 78], [61, 78], [83, 78],
-    ];
-    const l2: [number, number][] = [
-      [20, 29], [40, 29], [60, 29], [80, 29],
-      [28, 50], [50, 50], [72, 50],
-      [20, 71], [40, 71], [60, 71], [80, 71],
-    ];
-    const l3: [number, number][] = [
-      [28, 32], [50, 32], [72, 32],
-      [19, 50], [39.7, 50], [60.3, 50], [81, 50],
-      [28, 68], [50, 68], [72, 68],
-    ];
-    const l4: [number, number][] = [
-      [39, 31.5], [61, 31.5],
-      [28, 50], [50, 50], [72, 50],
-      [39, 68.5], [61, 68.5],
-    ];
-    for (const [x, y] of l1) raw.push({ x, y, layer: 1 });
-    for (const [x, y] of l2) raw.push({ x, y, layer: 2 });
-    for (const [x, y] of l3) raw.push({ x, y, layer: 3 });
-    for (const [x, y] of l4) raw.push({ x, y, layer: 4 });
-    return applyOrganicJitter(raw, rng, 0.4);
+    return buildOrganicLayerSlots([12, 11, 10, 7], rng);
   }
 
   if (totalTiles === 47 && layerCount === 5) {
-    // 第 3 周：五层立体聚拢阵（L1=12, L2=11, L3=10, L4=8, L5=6）
-    const l1: [number, number][] = [
-      [17, 22], [39, 22], [61, 22], [83, 22],
-      [17, 50], [39, 50], [61, 50], [83, 50],
-      [17, 78], [39, 78], [61, 78], [83, 78],
-    ];
-    const l2: [number, number][] = [
-      [20, 28], [40, 28], [60, 28], [80, 28],
-      [28, 50], [50, 50], [72, 50],
-      [20, 72], [40, 72], [60, 72], [80, 72],
-    ];
-    const l3: [number, number][] = [
-      [28, 31], [50, 31], [72, 31],
-      [19, 50], [39.7, 50], [60.3, 50], [81, 50],
-      [28, 69], [50, 69], [72, 69],
-    ];
-    const l4: [number, number][] = [
-      [29, 31], [50, 31], [71, 31],
-      [39, 50], [61, 50],
-      [29, 69], [50, 69], [71, 69],
-    ];
-    const l5: [number, number][] = [
-      [30, 38], [50, 38], [70, 38],
-      [30, 62], [50, 62], [70, 62],
-    ];
-    for (const [x, y] of l1) raw.push({ x, y, layer: 1 });
-    for (const [x, y] of l2) raw.push({ x, y, layer: 2 });
-    for (const [x, y] of l3) raw.push({ x, y, layer: 3 });
-    for (const [x, y] of l4) raw.push({ x, y, layer: 4 });
-    for (const [x, y] of l5) raw.push({ x, y, layer: 5 });
-    return applyOrganicJitter(raw, rng, 0.35);
+    return buildOrganicLayerSlots([12, 11, 10, 8, 6], rng);
   }
 
-  if (totalTiles === 18 && layerCount === 2) {
-    // 第 1 周：双层舒展错位阵（底层 3-4-3，顶层 4-4 跨缝压盖）
-    const l1: [number, number][] = [
-      [27, 28], [50, 28], [73, 28],
-      [16, 50], [38.7, 50], [61.3, 50], [84, 50],
-      [27, 72], [50, 72], [73, 72],
-    ];
-    const l2: [number, number][] = [
-      [20, 39], [40, 39], [60, 39], [80, 39],
-      [20, 61], [40, 61], [60, 61], [80, 61],
-    ];
-    for (const [x, y] of l1) raw.push({ x, y, layer: 1 });
-    for (const [x, y] of l2) raw.push({ x, y, layer: 2 });
-    return applyOrganicJitter(raw, rng, 0.8);
+  if (totalTiles === 52 && layerCount === 5) {
+    return buildOrganicLayerSlots([13, 12, 10, 9, 8], rng);
   }
 
-  if (totalTiles === 24 && layerCount === 3) {
-    // 第 2 周：三层阶梯阵（L1=10, L2=8, L3=6）
-    const l1: [number, number][] = [
-      [27, 28], [50, 28], [73, 28],
-      [16, 50], [38.7, 50], [61.3, 50], [84, 50],
-      [27, 72], [50, 72], [73, 72],
-    ];
-    const l2: [number, number][] = [
-      [20, 39], [40, 39], [60, 39], [80, 39],
-      [20, 61], [40, 61], [60, 61], [80, 61],
-    ];
-    const l3: [number, number][] = [
-      [30, 36.5], [50, 36.5], [70, 36.5],
-      [30, 63.5], [50, 63.5], [70, 63.5],
-    ];
-    for (const [x, y] of l1) raw.push({ x, y, layer: 1 });
-    for (const [x, y] of l2) raw.push({ x, y, layer: 2 });
-    for (const [x, y] of l3) raw.push({ x, y, layer: 3 });
-    return applyOrganicJitter(raw, rng, 0.65);
+  if (totalTiles === 57 && layerCount === 6) {
+    return buildOrganicLayerSlots([13, 11, 10, 9, 8, 6], rng);
   }
 
-  if (totalTiles === 28 && layerCount === 3) {
-    // 第 3 周：三层菱形聚拢阵（L1=12, L2=9, L3=7）
-    const l1: [number, number][] = [
-      [18, 26], [39.3, 26], [60.7, 26], [82, 26],
-      [18, 50], [39.3, 50], [60.7, 50], [82, 50],
-      [18, 74], [39.3, 74], [60.7, 74], [82, 74],
-    ];
-    const l2: [number, number][] = [
-      [28.7, 31], [50, 31], [71.3, 31],
-      [28.7, 50], [50, 50], [71.3, 50],
-      [28.7, 69], [50, 69], [71.3, 69],
-    ];
-    const l3: [number, number][] = [
-      [39.3, 32], [60.7, 32],
-      [27, 50], [50, 50], [73, 50],
-      [39.3, 68], [60.7, 68],
-    ];
-    for (const [x, y] of l1) raw.push({ x, y, layer: 1 });
-    for (const [x, y] of l2) raw.push({ x, y, layer: 2 });
-    for (const [x, y] of l3) raw.push({ x, y, layer: 3 });
-    return applyOrganicJitter(raw, rng, 0.35);
+  if (totalTiles === 62 && layerCount === 6) {
+    return buildOrganicLayerSlots([13, 12, 11, 10, 9, 7], rng);
   }
 
-  // 通用回退模板（供后续扩展其他尺寸关卡复用）
+  if (totalTiles === 66 && layerCount === 7) {
+    return buildOrganicLayerSlots([13, 11, 10, 9, 9, 8, 6], rng);
+  }
+
+  if (totalTiles === 70 && layerCount === 7) {
+    return buildOrganicLayerSlots([13, 12, 11, 10, 9, 8, 7], rng);
+  }
+
+  if (totalTiles === 75 && layerCount === 8) {
+    return buildOrganicLayerSlots([13, 12, 11, 10, 9, 8, 6, 6], rng);
+  }
+
+  if (totalTiles === 80 && layerCount === 8) {
+    return buildOrganicLayerSlots([13, 12, 11, 10, 10, 9, 8, 7], rng);
+  }
+
+  // 通用回退有机散堆分布（按底宽顶窄分配各层数量）
+  const counts: number[] = [];
   let remaining = totalTiles;
   for (let layer = 1; layer <= layerCount; layer += 1) {
     const layersLeft = layerCount - layer + 1;
     const count =
       layer === layerCount
         ? remaining
-        : Math.max(1, Math.ceil(remaining / layersLeft + 0.5));
+        : Math.min(13, Math.max(1, Math.ceil(remaining / layersLeft + 0.5)));
     remaining -= count;
-
-    const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(count * 1.25))));
-    const rows = Math.ceil(count / cols);
-    const offset = layer % 2 === 0 ? 4.5 : layer % 3 === 0 ? -3.5 : 0;
-
-    for (let idx = 0; idx < count; idx += 1) {
-      const r = Math.floor(idx / cols);
-      const c = idx % cols;
-      const rowCols = r === rows - 1 ? count - r * cols : cols;
-      const xSpan = Math.min(66, (rowCols - 1) * 21);
-      const ySpan = Math.min(54, (rows - 1) * 20);
-      const x = rowCols === 1 ? 50 : 50 - xSpan / 2 + (xSpan / (rowCols - 1)) * c;
-      const y = rows === 1 ? 50 : 50 - ySpan / 2 + (ySpan / (rows - 1)) * r;
-
-      raw.push({
-        x: Math.max(14, Math.min(86, x + offset)),
-        y: Math.max(16, Math.min(84, y + (offset !== 0 ? offset * 0.5 : 0))),
-        layer,
-      });
-    }
+    counts.push(count);
   }
-
-  return applyOrganicJitter(raw, rng, 0.4);
+  return buildOrganicLayerSlots(counts, rng);
 }
 
 /** 构造本关有序食客订单队列，严格配平菜品份数 */
@@ -355,38 +467,138 @@ function buildCustomerQueue(
       ? [...config.foodPool]
       : [...PHASE1_FOOD_IDS.slice(0, 6)];
 
-  // 决定本关食客数量与每人订单样数（W1/W2 全 2 样；W3 以 2 样为主偶有 3 样）
+  // 决定本关食客数量与每人订单样数（W1~W3 保持既有配比；W4+ 严格使用确定性单客规模分配）
   const orderSizes: number[] = [];
-  if (config.week === 1) {
-    const count = Math.floor(totalTiles / 2);
-    for (let i = 0; i < count; i += 1) orderSizes.push(2);
-    if (totalTiles % 2 === 1 && orderSizes.length > 0) orderSizes[orderSizes.length - 1] += 1;
-  } else if (config.week === 2) {
-    const count = Math.floor(totalTiles / 2);
-    for (let i = 0; i < count; i += 1) orderSizes.push(2);
-    if (totalTiles % 2 === 1 && orderSizes.length > 0) orderSizes[orderSizes.length - 1] += 1;
-  } else if (config.week === 3 && totalTiles === 47) {
-    // 19 位 2 样 + 3 位 3 样 = 22 位食客、47 份食材
-    for (let i = 0; i < 22; i += 1) {
-      orderSizes.push(i === 6 || i === 13 || i === 19 ? 3 : 2);
+  const slotTypes: ('normal' | 'delivery' | 'foodie' | 'blogger')[] = [];
+
+  if (config.week <= 3) {
+    if (config.week === 1) {
+      const count = Math.floor(totalTiles / 2);
+      for (let i = 0; i < count; i += 1) orderSizes.push(2);
+      if (totalTiles % 2 === 1 && orderSizes.length > 0) orderSizes[orderSizes.length - 1] += 1;
+    } else if (config.week === 2) {
+      const count = Math.floor(totalTiles / 2);
+      for (let i = 0; i < count; i += 1) orderSizes.push(2);
+      if (totalTiles % 2 === 1 && orderSizes.length > 0) orderSizes[orderSizes.length - 1] += 1;
+    } else if (config.week === 3 && totalTiles === 47) {
+      // 19 位 2 样 + 3 位 3 样 = 22 位食客、47 份食材
+      for (let i = 0; i < 22; i += 1) {
+        orderSizes.push(i === 6 || i === 13 || i === 19 ? 3 : 2);
+      }
+    } else if (config.week === 3 && totalTiles === 28) {
+      // 11 位 2 样 + 2 位 3 样 = 13 位食客、28 份食材
+      for (let i = 0; i < 13; i += 1) {
+        orderSizes.push(i === 5 || i === 10 ? 3 : 2);
+      }
+    } else {
+      let left = totalTiles;
+      while (left > 0) {
+        if (left === 3) {
+          orderSizes.push(3);
+          left = 0;
+        } else if (left >= 5 && config.week >= 3 && rng() < 0.2) {
+          orderSizes.push(3);
+          left -= 3;
+        } else {
+          orderSizes.push(Math.min(2, left));
+          left -= Math.min(2, left);
+        }
+      }
     }
-  } else if (config.week === 3 && totalTiles === 28) {
-    // 11 位 2 样 + 2 位 3 样 = 13 位食客、28 份食材
-    for (let i = 0; i < 13; i += 1) {
-      orderSizes.push(i === 5 || i === 10 ? 3 : 2);
+
+    const deliveryCount = config.specialCustomers?.delivery ?? 0;
+    const deliveryIndices = new Set<number>();
+    if (deliveryCount > 0) {
+      const preferredPositions = [
+        Math.max(2, Math.floor(orderSizes.length * 0.24)),
+        Math.max(4, Math.floor(orderSizes.length * 0.62)),
+        Math.max(3, Math.floor(orderSizes.length * 0.42)),
+        Math.max(5, Math.floor(orderSizes.length * 0.8)),
+        1,
+      ];
+      for (const pos of preferredPositions) {
+        if (deliveryIndices.size >= deliveryCount) break;
+        if (pos < orderSizes.length && orderSizes[pos] === 2) {
+          deliveryIndices.add(pos);
+        }
+      }
+      for (let i = 0; i < orderSizes.length && deliveryIndices.size < deliveryCount; i += 1) {
+        if (orderSizes[i] === 2) deliveryIndices.add(i);
+      }
+    }
+    for (let i = 0; i < orderSizes.length; i += 1) {
+      slotTypes.push(deliveryIndices.has(i) ? 'delivery' : 'normal');
     }
   } else {
-    let left = totalTiles;
-    while (left > 0) {
-      if (left === 3) {
-        orderSizes.push(3);
-        left = 0;
-      } else if (left >= 5 && config.week >= 3 && rng() < 0.2) {
-        orderSizes.push(3);
-        left -= 3;
-      } else {
-        orderSizes.push(Math.min(2, left));
-        left -= Math.min(2, left);
+    // W4~W10 严格确定性单客规模分配（绝不因 rng() 改变总客数）
+    const deliveryCount = config.specialCustomers?.delivery ?? 0;
+    const foodieCount = config.specialCustomers?.foodie ?? 0;
+    const bloggerCount = config.specialCustomers?.blogger ?? 0;
+
+    const foodieSizes: number[] = [];
+    let foodieTiles = 0;
+    for (let i = 0; i < foodieCount; i += 1) {
+      const sz = i % 2 === 0 ? 5 : 4;
+      foodieSizes.push(sz);
+      foodieTiles += sz;
+    }
+
+    const specialTiles = deliveryCount * 2 + foodieTiles + bloggerCount * 3;
+    const remTiles = Math.max(0, totalTiles - specialTiles);
+    const twoNormalCount = remTiles % 3 === 1 ? 2 : remTiles % 3 === 2 ? 1 : 0;
+    const threeNormalCount = Math.floor((remTiles - twoNormalCount * 2) / 3);
+    const normalCount = threeNormalCount + twoNormalCount;
+    const totalCustomers =
+      deliveryCount + foodieCount + bloggerCount + normalCount;
+
+    for (let i = 0; i < totalCustomers; i += 1) {
+      slotTypes.push('normal');
+      orderSizes.push(3);
+    }
+
+    const occupiedSpecial = new Set<number>();
+    const claimSlot = (preferred: number): number => {
+      const clamped = Math.max(0, Math.min(totalCustomers - 1, preferred));
+      for (let offset = 0; offset < totalCustomers; offset += 1) {
+        const idx = (clamped + offset) % totalCustomers;
+        if (!occupiedSpecial.has(idx)) {
+          occupiedSpecial.add(idx);
+          return idx;
+        }
+      }
+      return 0;
+    };
+
+    const bloggerRatios = bloggerCount === 1 ? [0.22] : [0.15, 0.56, 0.78];
+    for (let i = 0; i < bloggerCount; i += 1) {
+      const pos = claimSlot(Math.floor(totalCustomers * (bloggerRatios[i] ?? 0.35)));
+      slotTypes[pos] = 'blogger';
+      orderSizes[pos] = 3;
+    }
+
+    const foodieRatios = foodieCount === 1 ? [0.34] : [0.28, 0.7];
+    for (let i = 0; i < foodieCount; i += 1) {
+      const pos = claimSlot(Math.floor(totalCustomers * (foodieRatios[i] ?? 0.5)));
+      slotTypes[pos] = 'foodie';
+      orderSizes[pos] = foodieSizes[i];
+    }
+
+    const deliveryRatios = deliveryCount === 1 ? [0.45] : [0.24, 0.64, 0.84];
+    for (let i = 0; i < deliveryCount; i += 1) {
+      const pos = claimSlot(Math.floor(totalCustomers * (deliveryRatios[i] ?? 0.5)));
+      slotTypes[pos] = 'delivery';
+      orderSizes[pos] = 2;
+    }
+
+    // 把 2 样普通食客安插在后半程普通槽位收尾配平
+    if (twoNormalCount > 0) {
+      const normalIndices: number[] = [];
+      for (let i = 0; i < totalCustomers; i += 1) {
+        if (slotTypes[i] === 'normal') normalIndices.push(i);
+      }
+      for (let k = 0; k < twoNormalCount && k < normalIndices.length; k += 1) {
+        const pickIdx = normalIndices[normalIndices.length - 1 - k * 2] ?? normalIndices[normalIndices.length - 1 - k];
+        orderSizes[pickIdx] = 2;
       }
     }
   }
@@ -400,39 +612,32 @@ function buildCustomerQueue(
     countMap.set(pool[i], baseCount + extra);
   }
 
-  // 分配外卖小哥出现位置（优先放在 2 样快手单，早中与中后各一位）
-  const deliveryCount = config.specialCustomers?.delivery ?? 0;
-  const deliveryIndices = new Set<number>();
-  if (deliveryCount > 0) {
-    const preferredPositions = [
-      Math.max(2, Math.floor(orderSizes.length * 0.24)),
-      Math.max(4, Math.floor(orderSizes.length * 0.62)),
-      Math.max(3, Math.floor(orderSizes.length * 0.42)),
-      Math.max(5, Math.floor(orderSizes.length * 0.8)),
-      1,
-    ];
-    for (const pos of preferredPositions) {
-      if (deliveryIndices.size >= deliveryCount) break;
-      if (pos < orderSizes.length && orderSizes[pos] === 2) {
-        deliveryIndices.add(pos);
-      }
-    }
-    for (let i = 0; i < orderSizes.length && deliveryIndices.size < deliveryCount; i += 1) {
-      if (orderSizes[i] === 2) deliveryIndices.add(i);
-    }
-  }
-
-  // 贪心挑选每个食客的菜品，避免单客重复同菜、避免相邻两客订单完全相同
+  // 贪心挑选每个食客的菜品，避免普通客/博主单客重复同菜、大胃王允许同款 2 份
   const customers: CustomerOrder[] = [];
   let prevSignature = '';
   let normalLineIdx = Math.floor(rng() * NORMAL_LINES.length);
   let deliveryLineIdx = 0;
+  let foodieLineIdx = 0;
+  let bloggerLineIdx = 0;
 
   for (let cIdx = 0; cIdx < orderSizes.length; cIdx += 1) {
     const size = orderSizes[cIdx];
+    const custType = slotTypes[cIdx];
     const picked: FoodId[] = [];
 
-    for (let k = 0; k < size; k += 1) {
+    if (custType === 'foodie' && size >= 4) {
+      // 大胃王：优先安排 1 对同款 2 份大餐，其余选不重复菜品
+      const pairCandidates = [...countMap.entries()]
+        .filter(([, cnt]) => cnt >= 2)
+        .sort((a, b) => b[1] - a[1] || rng() - 0.5);
+      if (pairCandidates.length > 0) {
+        const pairFood = pairCandidates[0][0];
+        picked.push(pairFood, pairFood);
+        countMap.set(pairFood, (countMap.get(pairFood) ?? 2) - 2);
+      }
+    }
+
+    while (picked.length < size) {
       const available = [...countMap.entries()]
         .filter(([foodId, cnt]) => cnt > 0 && !picked.includes(foodId))
         .sort((a, b) => b[1] - a[1] || rng() - 0.5);
@@ -442,7 +647,6 @@ function buildCustomerQueue(
         .sort((a, b) => b[1] - a[1]);
 
       const candidates = available.length > 0 ? available : fallback;
-      // 在剩余份数最高的前几个候选里做轻随机，保持平衡且多变
       const maxRemaining = candidates[0][1];
       const topPool = candidates.filter(([, cnt]) => cnt >= maxRemaining - 1);
       const chosenFood = topPool[Math.floor(rng() * topPool.length)][0];
@@ -452,8 +656,12 @@ function buildCustomerQueue(
     }
 
     const sig = [...picked].sort().join('+');
-    if (sig === prevSignature && cIdx < orderSizes.length - 1 && picked.length > 0) {
-      // 尽量通过与剩池交换最后一个菜来消除连续完全相同的订单
+    if (
+      custType !== 'foodie' &&
+      sig === prevSignature &&
+      cIdx < orderSizes.length - 1 &&
+      picked.length > 0
+    ) {
       const swapCandidate = [...countMap.entries()].find(
         ([foodId, cnt]) => cnt > 0 && !picked.includes(foodId)
       );
@@ -466,9 +674,8 @@ function buildCustomerQueue(
     }
     prevSignature = [...picked].sort().join('+');
 
-    const isDelivery = deliveryIndices.has(cIdx);
     const uid = `w${config.week}_c${cIdx + 1}`;
-    if (isDelivery) {
+    if (custType === 'delivery') {
       customers.push({
         uid,
         type: 'delivery',
@@ -481,6 +688,34 @@ function buildCustomerQueue(
         enteredAtMs: 0,
       });
       deliveryLineIdx += 1;
+    } else if (custType === 'foodie') {
+      customers.push({
+        uid,
+        type: 'foodie',
+        avatarId: 'foodie_1',
+        displayName: '深夜大胃王',
+        line: FOODIE_LINES[foodieLineIdx % FOODIE_LINES.length],
+        items: picked.map((foodId) => ({ foodId, fulfilled: false })),
+        enteredAtMs: 0,
+      });
+      foodieLineIdx += 1;
+    } else if (custType === 'blogger') {
+      customers.push({
+        uid,
+        type: 'blogger',
+        avatarId: 'blogger_1',
+        displayName: '探店美食博主',
+        line: BLOGGER_LINES[bloggerLineIdx % BLOGGER_LINES.length],
+        items: picked.map((foodId, idx) => ({
+          foodId,
+          fulfilled: false,
+          orderIndex: idx + 1,
+        })),
+        orderedStrict: true,
+        strictOrderBroken: false,
+        enteredAtMs: 0,
+      });
+      bloggerLineIdx += 1;
     } else {
       customers.push({
         uid,
@@ -587,20 +822,41 @@ function assignFoodsByWindowedLayering(
       : Math.min(maxBlockers, Math.max(3, Math.floor(topSlotIndices.length * 0.72)));
 
   const topRankSet = new Set(replaceableTopPositions);
+  const initialActiveFoods = new Set<FoodId>();
+  for (let c = 0; c < Math.min(config.activeCustomerSlots, customers.length); c += 1) {
+    for (const item of customers[c].items) {
+      initialActiveFoods.add(item.foodId);
+    }
+  }
+
   const midWaveIndices: number[] = [];
+  const midWaveFallbackIndices: number[] = [];
   for (let i = 0; i < demandEntries.length; i += 1) {
     if (topRankSet.has(i)) continue; // 仅从下层槽位抽取中波次菜品压到顶层，避免顶层互换
     const cIdx = demandEntries[i].customerIdx;
-    if (cIdx >= config.activeCustomerSlots && cIdx <= config.activeCustomerSlots + 3) {
-      midWaveIndices.push(i);
+    const maxMidCIdx =
+      config.week >= 4
+        ? config.activeCustomerSlots + 6
+        : config.activeCustomerSlots + 3;
+    if (cIdx >= config.activeCustomerSlots && cIdx <= maxMidCIdx) {
+      if (config.week >= 4 && !initialActiveFoods.has(demandEntries[i].foodId)) {
+        midWaveIndices.push(i);
+      } else {
+        midWaveFallbackIndices.push(i);
+      }
     }
   }
   shuffleInPlace(midWaveIndices, rng);
+  shuffleInPlace(midWaveFallbackIndices, rng);
+  const combinedMidWave =
+    config.week >= 4
+      ? [...midWaveFallbackIndices, ...midWaveIndices] // pop() 从末尾取，优先弹出非开局所需挡路菜
+      : midWaveFallbackIndices;
 
   let swapped = 0;
   for (const pos of earlyTopPositions) {
-    if (swapped >= blockerTarget || midWaveIndices.length === 0) break;
-    const midIdx = midWaveIndices.pop()!;
+    if (swapped >= blockerTarget || combinedMidWave.length === 0) break;
+    const midIdx = combinedMidWave.pop()!;
     const temp = demandEntries[pos];
     demandEntries[pos] = demandEntries[midIdx];
     demandEntries[midIdx] = temp;
@@ -670,6 +926,7 @@ export function generateLevel(config: WeekLevelConfig): GeneratedLevel {
     // 用自然步法（交付优先，不强行绕路）检验是否既有博弈张力又保证零道具可解
     const solve = solveLevel(candidate, {
       maxNodes: 20_000,
+      ...(config.week >= 4 ? { stepTimeMs: 1200 } : {}),
     });
 
     if (solve.solved && solve.peakTrayUsed <= targetMaxNaturalPeakTray) {

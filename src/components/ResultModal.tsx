@@ -23,7 +23,7 @@ export interface ResultModalProps {
   servedCustomers?: number;
   totalCustomers?: number;
   currentScore?: number;
-  /** 是否有可继续的下一周（第一阶段 W1/W2 为 true，W3 为 false） */
+  /** 是否有可继续的下一周（W1~W9 为 true，W10 为 false） */
   hasNextWeek?: boolean;
   /** 下一周编号（默认 week + 1） */
   nextWeek?: number;
@@ -42,7 +42,7 @@ const RESULT_STYLES = `
 .nm-result-overlay {
   position: fixed;
   inset: 0;
-  z-index: 55;
+  z-index: 1020;
   background: rgba(7, 10, 22, 0.8);
   backdrop-filter: blur(6px);
   display: flex;
@@ -289,6 +289,31 @@ const RESULT_STYLES = `
   color: var(--nm-neon-green);
 }
 
+.nm-result-special-note {
+  margin-top: -2px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 213, 79, 0.08);
+  border: 1px dashed rgba(255, 213, 79, 0.24);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #ffe7a8;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.nm-result-finale-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #2b1608;
+  background: linear-gradient(135deg, #ffe082, #ffb74d);
+  box-shadow: 0 3px 10px rgba(255, 183, 77, 0.35);
+}
+
 .nm-result-unlock-box {
   padding: 10px 12px;
   border-radius: 14px;
@@ -522,7 +547,11 @@ export function ResultModal({
           )}
 
           <div className="nm-result-fail-tip">
-            小贴士：先盯住「只差 1 样」的食客凑单换客，新客进场常能一口气连飞空盘解套；关键时刻别忘了用「临时加盘」和「撤回一步」！
+            {week >= 7
+              ? '小贴士：先盯住「只差 1 样」的食客凑单换客，新客进场常能连飞空盘解套；别忘了善用「颠勺洗牌」「吆喝叫号」「临时加盘」与「撤回一步」！'
+              : week >= 4
+                ? '小贴士：先盯住「只差 1 样」的食客凑单换客，新客进场常能连飞空盘解套；关键时刻别忘了用「颠勺洗牌」「临时加盘」和「撤回一步」！'
+                : '小贴士：先盯住「只差 1 样」的食客凑单换客，新客进场常能一口气连飞空盘解套；关键时刻别忘了用「临时加盘」和「撤回一步」！'}
           </div>
 
           <div className="nm-result-actions">
@@ -580,16 +609,23 @@ export function ResultModal({
         ? `距离 3 星还差 ${Math.max(0, threeStarLine - breakdown.total)} 口碑`
         : `距离 2 星还差 ${Math.max(0, twoStarLine - breakdown.total)} 口碑`;
 
-  const breakdownRows: { label: string; icon: string; value: number; highlight?: boolean }[] = [
-    { label: '基础出餐分', icon: '🍲', value: breakdown.baseServe },
-    { label: '极速热乎奖', icon: '⚡', value: breakdown.speedBonus, highlight: true },
-    { label: '连击 / 连锁解套', icon: '🔥', value: breakdown.comboBonus, highlight: true },
-    { label: '彩蛋食客加成', icon: '🎁', value: breakdown.specialBonus, highlight: true },
-    { label: '未用工具结余分', icon: '🧰', value: breakdown.unusedToolBonus, highlight: true },
+  const breakdownRows: {
+    key: string;
+    label: string;
+    icon: string;
+    value: number;
+    highlight?: boolean;
+  }[] = [
+    { key: 'base', label: '基础出餐分', icon: '🍲', value: breakdown.baseServe },
+    { key: 'speed', label: '极速热乎奖', icon: '⚡', value: breakdown.speedBonus, highlight: true },
+    { key: 'combo', label: '连击 / 连锁解套', icon: '🔥', value: breakdown.comboBonus, highlight: true },
+    { key: 'special', label: '彩蛋食客加成', icon: '🎁', value: breakdown.specialBonus, highlight: true },
+    { key: 'unused', label: '未用工具结余分', icon: '🧰', value: breakdown.unusedToolBonus, highlight: true },
   ];
 
   const upgradedStallName =
     stallUpgraded && newStallLevel ? getStallConfig(newStallLevel).name : undefined;
+  const isPhase2Half1Finale = !hasNextWeek && week >= 10;
 
   return (
     <div className="nm-result-overlay" role="dialog" aria-modal="true" aria-labelledby="nm-result-win-title">
@@ -597,6 +633,9 @@ export function ResultModal({
       <div className="nm-result-card nm-anim-pop-in">
         <div className="nm-result-header">
           <span className="nm-result-week-pill">{label}</span>
+          {isPhase2Half1Finale && (
+            <span className="nm-result-finale-pill">🎊 W1~W10 全十周制霸达成！</span>
+          )}
           <h2 id="nm-result-win-title" className="nm-result-title">
             {getVictoryTitle(breakdown.stars)}
           </h2>
@@ -666,25 +705,37 @@ export function ResultModal({
         {/* 逐项口碑明细 */}
         <div className="nm-result-breakdown" aria-label="口碑得分明细">
           {breakdownRows.map((row) => (
-            <div key={row.label} className="nm-result-row">
-              <span className="nm-result-row-label">
-                <span aria-hidden="true">{row.icon}</span>
-                <span>{row.label}</span>
-              </span>
-              <span
-                className={[
-                  'nm-result-row-val',
-                  row.value === 0
-                    ? 'nm-result-row-val--zero'
-                    : row.highlight
-                      ? 'nm-result-row-val--bonus'
-                      : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+            <div key={row.key}>
+              <div
+                className="nm-result-row"
+                data-testid={row.key === 'special' ? 'result-special-bonus' : undefined}
               >
-                +{row.value}
-              </span>
+                <span className="nm-result-row-label">
+                  <span aria-hidden="true">{row.icon}</span>
+                  <span>{row.label}</span>
+                </span>
+                <span
+                  className={[
+                    'nm-result-row-val',
+                    row.value === 0
+                      ? 'nm-result-row-val--zero'
+                      : row.highlight
+                        ? 'nm-result-row-val--bonus'
+                        : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  +{row.value}
+                </span>
+              </div>
+              {row.key === 'special' && (week >= 3 || breakdown.specialBonus > 0) && (
+                <div className="nm-result-special-note" data-testid="result-special-bonus-note">
+                  <span>🛵 外卖小哥 +150</span>
+                  {week >= 6 && <span>🍖 大胃王 +180</span>}
+                  {week >= 10 && <span>📸 探店博主 +200</span>}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -782,7 +833,7 @@ export function ResultModal({
                   onBackHome();
                 }}
               >
-                回主界面
+                {isPhase2Half1Finale ? 'W1~W10 完美收官 · 返回主界面' : '回主界面'}
               </button>
               <button
                 type="button"

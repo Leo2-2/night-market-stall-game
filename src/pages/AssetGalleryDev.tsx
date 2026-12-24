@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
+import { getCustomerStandeeImage } from '../assets/foods/stallsAndAvatars';
 import { CustomerAvatar } from '../components/CustomerAvatar';
 import { FoodSticker } from '../components/FoodSticker';
 import { StallBackdrop } from '../components/StallBackdrop';
-import { FOOD_CATEGORY_LABELS, PHASE1_FOODS_LIST } from '../data/foodsMeta';
+import { FOOD_CATEGORY_LABELS, IMPLEMENTED_FOODS_LIST } from '../data/foodsMeta';
 import { STALL_LEVELS } from '../data/stallLevels';
 import type { CustomerMood, CustomerType, FoodId, StallLevel } from '../types/game';
 
@@ -45,8 +46,8 @@ const AVATAR_ROSTER: readonly {
   { type: 'normal', avatarId: 'normal_3', label: '胡茬夜市大叔', note: '普通 · normal_3' },
   { type: 'normal', avatarId: 'normal_4', label: '渔夫帽小哥', note: '普通 · normal_4' },
   { type: 'delivery', avatarId: 'delivery_1', label: '外卖小哥', note: '彩蛋 · W3 解锁' },
-  { type: 'foodie', avatarId: 'foodie_1', label: '深夜大胃王', note: '预留 · W6' },
-  { type: 'blogger', avatarId: 'blogger_1', label: '美食博主', note: '预留 · W10' },
+  { type: 'foodie', avatarId: 'foodie_1', label: '深夜大胃王', note: '彩蛋 · W6 解锁' },
+  { type: 'blogger', avatarId: 'blogger_1', label: '探店美食博主', note: '彩蛋 · W10 解锁' },
   { type: 'drunk', avatarId: 'drunk_1', label: '微醺大哥', note: '预留 · W14' },
 ];
 
@@ -177,7 +178,7 @@ export function AssetGalleryDev() {
               《夜宵出摊啦！》美术与音效资产预览
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: '#C9CFE8' }}>
-              第一阶段（对话 2）：10 道美食贴纸 · Lv.1~2 摊位场景 &amp; Lv.3~5 占位 · 食客头像 · Web Audio 拟声音效
+              第二阶段上半程（对话 2）：17 道美食贴纸 · Lv.1~5 全阶手绘摊位 · 7 位食客头像与透明半身立绘 · Web Audio 拟声音效
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -190,11 +191,11 @@ export function AssetGalleryDev() {
           </div>
         </header>
 
-        {/* 1. 全部 10 张美食贴纸对比 */}
+        {/* 1. 全部 17 张美食贴纸对比 */}
         <section style={cardStyle}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             <h2 style={{ margin: 0, fontSize: 16, color: '#FFB74D' }}>
-              1. 首批 10 道夜市小吃贴纸（正常态 vs 压盖态 vs 紧凑图标 vs 图鉴剪影）
+              1. 全部 {IMPLEMENTED_FOODS_LIST.length} 道夜市小吃贴纸（正常态 vs 压盖态 vs 紧凑图标 vs 图鉴剪影）
             </h2>
             <span style={{ fontSize: 11, color: '#8A92B8' }}>
               悬停/点击正常贴纸体验微弹与木质“哒”声
@@ -208,7 +209,7 @@ export function AssetGalleryDev() {
               gap: 12,
             }}
           >
-            {PHASE1_FOODS_LIST.map((food) => (
+            {IMPLEMENTED_FOODS_LIST.map((food) => (
               <div
                 key={food.id}
                 style={{
@@ -380,7 +381,7 @@ export function AssetGalleryDev() {
         <section style={cardStyle}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
             <h2 style={{ margin: 0, fontSize: 16, color: '#FFB74D' }}>
-              3. 摊位场景（Lv.1 &amp; Lv.2 精绘，Lv.3~5 降级占位）
+              3. 全 5 阶摊位场景（Lv.1 ~ Lv.5 手绘场景 + 实时动态氛围粒子）
             </h2>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {(['game', 'home', 'preview'] as const).map((m) => (
@@ -452,46 +453,77 @@ export function AssetGalleryDev() {
           </div>
         </section>
 
-        {/* 4. 食客头像与表情矩阵 */}
+        {/* 4. 食客头像与半身立绘对照矩阵 */}
         <section style={cardStyle}>
           <h2 style={{ margin: '0 0 12px', fontSize: 16, color: '#FFB74D' }}>
-            4. 食客头像矩阵（等待 / 开心结账 / 催单焦急）
+            4. 食客头像与透明半身立绘对照矩阵（等待 / 开心结账 / 催单焦急 + 档口立绘）
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
-            {AVATAR_ROSTER.map((av) => (
-              <div
-                key={av.avatarId}
-                style={{
-                  background: 'rgba(17, 21, 38, 0.82)',
-                  borderRadius: 14,
-                  padding: 12,
-                  border:
-                    av.type === 'delivery'
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(228px, 1fr))', gap: 12 }}>
+            {AVATAR_ROSTER.map((av) => {
+              const standeeUrl = getCustomerStandeeImage(av.type, av.avatarId);
+              const isSpecial = av.type === 'delivery' || av.type === 'foodie' || av.type === 'blogger';
+              return (
+                <div
+                  key={av.avatarId}
+                  style={{
+                    background: 'rgba(17, 21, 38, 0.82)',
+                    borderRadius: 14,
+                    padding: 12,
+                    border: isSpecial
                       ? '1.5px solid rgba(255, 208, 38, 0.55)'
                       : '1px solid rgba(255,248,235,0.1)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800 }}>{av.label}</span>
-                  <span style={{ fontSize: 10, color: av.type === 'delivery' ? '#FFD54F' : '#8A92B8' }}>
-                    {av.note}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
-                  {MOOD_LIST.map((m) => (
-                    <div key={m.mood} style={{ textAlign: 'center' }}>
-                      <CustomerAvatar
-                        type={av.type}
-                        avatarId={av.avatarId}
-                        mood={m.mood}
-                        size={54}
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: 13, fontWeight: 800 }}>{av.label}</span>
+                    <span style={{ fontSize: 10, color: isSpecial ? '#FFD54F' : '#8A92B8' }}>
+                      {av.note}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
+                    {MOOD_LIST.map((m) => (
+                      <div key={m.mood} style={{ textAlign: 'center' }}>
+                        <CustomerAvatar
+                          type={av.type}
+                          avatarId={av.avatarId}
+                          mood={m.mood}
+                          size={50}
+                        />
+                        <div style={{ fontSize: 10, color: '#C9CFE8', marginTop: 4 }}>{m.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div
+                    style={{
+                      height: 118,
+                      borderRadius: 10,
+                      background: 'radial-gradient(circle at 50% 60%, #2c3558 0%, #171b30 100%)',
+                      display: 'flex',
+                      alignItems: 'flex-end',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                      paddingTop: 6,
+                    }}
+                  >
+                    {standeeUrl ? (
+                      <img
+                        src={standeeUrl}
+                        alt={av.label}
+                        draggable={false}
+                        style={{ height: 110, width: 'auto', objectFit: 'contain', display: 'block' }}
                       />
-                      <div style={{ fontSize: 10, color: '#C9CFE8', marginTop: 4 }}>{m.label}</div>
-                    </div>
-                  ))}
+                    ) : (
+                      <span style={{ fontSize: 11, color: '#8A92B8', alignSelf: 'center' }}>
+                        二期下半程立绘预留
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -514,6 +546,8 @@ export function AssetGalleryDev() {
               { label: '撤回一步', fn: () => soundEngine.playUndo() },
               { label: '颠勺洗牌', fn: () => soundEngine.playShuffle() },
               { label: '吆喝叫号', fn: () => soundEngine.playCallNext() },
+              { label: '大胃王完单', fn: () => soundEngine.playFoodieComplete() },
+              { label: '博主完美打卡', fn: () => soundEngine.playBloggerPerfect() },
               { label: '超时转普通', fn: () => soundEngine.playTimerExpired() },
               { label: '通关收银+欢呼', fn: () => soundEngine.playWin() },
               { label: '爆盘遗憾', fn: () => soundEngine.playFail() },

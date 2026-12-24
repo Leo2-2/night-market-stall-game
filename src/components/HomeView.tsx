@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
-import { PHASE1_FOODS_LIST } from '../data/foodsMeta';
-import { getStallProgressInfo } from '../data/stallLevels';
+import { IMPLEMENTED_FOODS_LIST } from '../data/foodsMeta';
+import { MAX_STALL_STARS, getStallProgressInfo } from '../data/stallLevels';
 import { getRecommendedWeek, getWeekRecord } from '../store/progressStore';
 import type { PlayerProgress, StarRating } from '../types/game';
 import { StallBackdrop } from './StallBackdrop';
@@ -36,7 +36,7 @@ export interface HomeViewProps {
   className?: string;
 }
 
-const DEFAULT_PHASE1_WEEKS: readonly HomeWeekSummary[] = [
+const DEFAULT_IMPLEMENTED_WEEKS: readonly HomeWeekSummary[] = [
   {
     week: 1,
     title: '第1周：初出茅庐',
@@ -57,7 +57,63 @@ const DEFAULT_PHASE1_WEEKS: readonly HomeWeekSummary[] = [
     week: 3,
     title: '第3周：外卖爆单',
     subtitle: '赶时间外卖小哥登场 · 18秒准时彩蛋',
-    highlightTag: '特殊食客',
+    highlightTag: '外卖小哥',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 4,
+    title: '第4周：热锅颠勺',
+    subtitle: '3客并行出餐 · 解锁颠勺洗牌',
+    highlightTag: '颠勺洗牌',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 5,
+    title: '第5周：土豆飘香',
+    subtitle: '6层立体叠放 · 狼牙土豆上新',
+    highlightTag: '6层叠放',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 6,
+    title: '第6周：大胃王驾到',
+    subtitle: '深夜大胃王登场 · 4~5样大餐狂点',
+    highlightTag: '大胃王',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 7,
+    title: '第7周：吆喝叫号',
+    subtitle: '解锁吆喝叫号 · 主动制造连锁解套',
+    highlightTag: '吆喝叫号',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 8,
+    title: '第8周：铁板焦香',
+    subtitle: '7层高密度叠放 · 烤淀粉肠爆火',
+    highlightTag: '7层挑战',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 9,
+    title: '第9周：暖汤关东煮',
+    subtitle: '8层深夜大考 · 暖汤关东煮上新',
+    highlightTag: '8层深叠',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 10,
+    title: '第10周：探店博主',
+    subtitle: '探店博主①②③顺序打卡 · 酸梅汤解锁',
+    highlightTag: '美食博主',
     implemented: true,
     maxStars: 3,
   },
@@ -70,15 +126,8 @@ interface Phase2PreviewItem {
 }
 
 const PHASE2_WEEK_PREVIEWS: readonly Phase2PreviewItem[] = [
-  { week: 4, tag: '3客·颠勺', milestone: true },
-  { week: 5, tag: '阵型盘面' },
-  { week: 6, tag: '大胃王', milestone: true },
-  { week: 7, tag: '吆喝叫号', milestone: true },
-  { week: 8, tag: '5层叠放' },
-  { week: 9, tag: '14种菜品' },
-  { week: 10, tag: '美食博主', milestone: true },
   { week: 11, tag: '连击冲星' },
-  { week: 12, tag: '7层叠放' },
+  { week: 12, tag: '生煎新菜' },
   { week: 13, tag: '18种菜品' },
   { week: 14, tag: '微醺大哥', milestone: true },
   { week: 15, tag: '群客同台' },
@@ -234,6 +283,24 @@ const HOME_VIEW_STYLES = `
   transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.nm-home-progress-fill--max {
+  background: linear-gradient(90deg, #ff8a3d 0%, #ffd54f 48%, #ff7ea8 100%);
+  box-shadow: 0 0 14px rgba(255, 213, 79, 0.8);
+}
+
+.nm-home-max-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #2b1608;
+  background: linear-gradient(135deg, #ffe57f, #ffb74d);
+  box-shadow: 0 0 10px rgba(255, 213, 79, 0.48);
+}
+
 .nm-home-stall-hint {
   display: flex;
   align-items: center;
@@ -311,8 +378,8 @@ const HOME_VIEW_STYLES = `
   text-align: left;
   padding: 11px 12px;
   border-radius: 15px;
-  border: 1.5px solid rgba(255, 248, 235, 0.14);
-  background: linear-gradient(135deg, rgba(34, 42, 70, 0.96), rgba(26, 32, 54, 0.96));
+  border: 1.5px solid rgba(255, 198, 102, 0.28);
+  background: linear-gradient(135deg, rgba(40, 48, 82, 0.96), rgba(28, 35, 62, 0.96));
   box-shadow: 0 6px 16px rgba(6, 9, 20, 0.36);
   display: flex;
   align-items: center;
@@ -324,16 +391,24 @@ const HOME_VIEW_STYLES = `
   transform: scale(0.985);
 }
 
+.nm-home-week-card--cleared {
+  border-color: rgba(255, 213, 79, 0.4);
+  background: linear-gradient(135deg, rgba(46, 56, 84, 0.96), rgba(30, 40, 66, 0.96));
+}
+
 .nm-home-week-card--selected {
-  border-color: var(--nm-warm-amber);
-  background: linear-gradient(135deg, rgba(55, 48, 72, 0.98), rgba(34, 38, 66, 0.98));
+  border-color: #ffd54f;
+  background: linear-gradient(135deg, rgba(64, 52, 76, 0.98), rgba(38, 42, 74, 0.98));
   box-shadow:
-    0 0 0 1px rgba(255, 183, 77, 0.35),
-    0 8px 22px rgba(255, 138, 61, 0.22);
+    0 0 0 2px rgba(255, 213, 79, 0.38),
+    0 10px 24px rgba(255, 138, 61, 0.28);
 }
 
 .nm-home-week-card--locked {
-  opacity: 0.56;
+  opacity: 0.52;
+  filter: grayscale(0.45);
+  border-color: rgba(255, 248, 235, 0.12);
+  background: linear-gradient(135deg, rgba(28, 33, 54, 0.92), rgba(21, 25, 42, 0.92));
   cursor: not-allowed;
 }
 
@@ -341,21 +416,38 @@ const HOME_VIEW_STYLES = `
   flex: 0 0 42px;
   height: 42px;
   border-radius: 12px;
-  background: rgba(255, 183, 77, 0.16);
-  border: 1px solid rgba(255, 183, 77, 0.32);
+  background: linear-gradient(145deg, rgba(255, 193, 79, 0.38), rgba(255, 126, 71, 0.3));
+  border: 1.5px solid rgba(255, 213, 79, 0.78);
+  box-shadow:
+    0 3px 10px rgba(255, 183, 77, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--nm-warm-gold);
+  color: #fff2c2;
   font-weight: 900;
   line-height: 1;
 }
 
+.nm-home-week-card--cleared .nm-home-week-num {
+  background: linear-gradient(145deg, rgba(255, 213, 79, 0.44), rgba(92, 230, 154, 0.24));
+  border-color: rgba(255, 224, 130, 0.85);
+  color: #fff7d6;
+}
+
 .nm-home-week-card--selected .nm-home-week-num {
-  background: linear-gradient(145deg, #ffb74d, #ff8a3d);
-  border-color: #ffe082;
+  background: linear-gradient(145deg, #ffd54f, #ff8a3d);
+  border-color: #fff3c4;
   color: #2b1608;
+  box-shadow: 0 4px 14px rgba(255, 183, 77, 0.48);
+}
+
+.nm-home-week-card--locked .nm-home-week-num {
+  background: rgba(140, 150, 185, 0.12);
+  border-color: rgba(140, 150, 185, 0.24);
+  box-shadow: none;
+  color: #8a92b8;
 }
 
 .nm-home-week-num small {
@@ -404,6 +496,13 @@ const HOME_VIEW_STYLES = `
   color: #ff9bb0;
   background: rgba(255, 94, 126, 0.16);
   border-color: rgba(255, 94, 126, 0.36);
+}
+
+.nm-home-tag--selected {
+  color: #2b1608;
+  font-weight: 900;
+  background: linear-gradient(135deg, #ffe082, #ffb74d);
+  border-color: #fff3c4;
 }
 
 .nm-home-week-sub {
@@ -474,13 +573,13 @@ const HOME_VIEW_STYLES = `
 
 .nm-home-preview-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
 }
 
 @media (max-width: 360px) {
   .nm-home-preview-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -619,7 +718,7 @@ const HOME_VIEW_STYLES = `
 .nm-home-confirm-overlay {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 1040;
   background: rgba(7, 9, 20, 0.72);
   backdrop-filter: blur(4px);
   display: flex;
@@ -715,7 +814,7 @@ export function HomeView({
   requireSequentialUnlock = false,
   className = '',
 }: HomeViewProps) {
-  const weekList = weeks && weeks.length > 0 ? weeks : DEFAULT_PHASE1_WEEKS;
+  const weekList = weeks && weeks.length > 0 ? weeks : DEFAULT_IMPLEMENTED_WEEKS;
   const maxImplementedWeek = weekList.reduce(
     (max, item) => (item.implemented !== false ? Math.max(max, item.week) : max),
     1
@@ -732,9 +831,9 @@ export function HomeView({
     [progress.totalStars]
   );
 
-  const totalPhase1Foods = PHASE1_FOODS_LIST.length;
-  const unlockedPhase1Count = useMemo(() => {
-    const validIds = new Set<string>(PHASE1_FOODS_LIST.map((f) => f.id));
+  const totalImplementedFoods = IMPLEMENTED_FOODS_LIST.length;
+  const unlockedImplementedCount = useMemo(() => {
+    const validIds = new Set<string>(IMPLEMENTED_FOODS_LIST.map((f) => f.id));
     return progress.unlockedFoods.filter((id) => validIds.has(id)).length;
   }, [progress.unlockedFoods]);
 
@@ -781,7 +880,7 @@ export function HomeView({
 
   const progressBarLabel = stallInfo.next
     ? `${stallInfo.totalStars}/${stallInfo.next.requiredStars} ★`
-    : `${stallInfo.totalStars} ★ MAX`;
+    : `${stallInfo.totalStars}/${MAX_STALL_STARS} ★`;
 
   return (
     <div className={`nm-home-root ${className}`.trim()}>
@@ -815,12 +914,17 @@ export function HomeView({
                 className="nm-home-progress-track"
                 role="progressbar"
                 aria-valuemin={0}
-                aria-valuemax={stallInfo.next?.requiredStars ?? stallInfo.totalStars}
+                aria-valuemax={stallInfo.next?.requiredStars ?? MAX_STALL_STARS}
                 aria-valuenow={stallInfo.totalStars}
                 aria-label="摊位升级星数进度"
               >
                 <div
-                  className="nm-home-progress-fill"
+                  className={[
+                    'nm-home-progress-fill',
+                    stallInfo.isMaxLevel ? 'nm-home-progress-fill--max' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   style={{ width: `${stallInfo.progressPercent}%` }}
                 />
               </div>
@@ -835,8 +939,10 @@ export function HomeView({
                   </>
                 ) : (
                   <>
-                    <span>已解锁巅峰大排档形态 · 夜市食神！</span>
-                    <span>Lv.5</span>
+                    <span className="nm-home-max-badge" data-testid="home-max-stall-badge">
+                      🏆 满级 · 夜市食神大排档
+                    </span>
+                    <span>100%</span>
                   </>
                 )}
               </div>
@@ -845,15 +951,17 @@ export function HomeView({
         </StallBackdrop>
       </header>
 
-      {/* 中部滚动区：第 1~3 周选关卡片 + 第 4~20 周灰色预告入口 */}
+      {/* 中部滚动区：W1~W10 选关卡片 + W11~W20 预告入口 */}
       <main className="nm-home-body">
-        <section aria-label="第一阶段出摊关卡">
+        <section aria-label="出摊关卡列表">
           <div className="nm-home-section-head">
             <h2 className="nm-home-section-title">
               <span className="nm-home-section-dot" aria-hidden="true" />
-              第一阶段 · 试玩精选
+              夜市出摊 · W1~W{maxImplementedWeek}
             </h2>
-            <span className="nm-home-section-meta">满 9 ★ · 5 ★ 升 Lv.2</span>
+            <span className="nm-home-section-meta">
+              共 {weekList.length} 周 · 满 {MAX_STALL_STARS} ★ 升网红大排档
+            </span>
           </div>
 
           <div className="nm-home-week-list">
@@ -863,7 +971,8 @@ export function HomeView({
               const bestScore = rec?.bestScore ?? 0;
               const playable = isWeekPlayable(weekCfg.week);
               const selected = effectiveSelectedWeek === weekCfg.week;
-              const isRecommended = weekCfg.week === recommendedWeek && !rec?.cleared;
+              const isCleared = Boolean(rec?.cleared);
+              const isRecommended = weekCfg.week === recommendedWeek && !isCleared;
 
               return (
                 <button
@@ -874,6 +983,7 @@ export function HomeView({
                   onClick={() => handleSelectWeek(weekCfg.week)}
                   className={[
                     'nm-home-week-card',
+                    isCleared ? 'nm-home-week-card--cleared' : '',
                     selected ? 'nm-home-week-card--selected' : '',
                     !playable ? 'nm-home-week-card--locked' : '',
                   ]
@@ -888,6 +998,9 @@ export function HomeView({
                   <div className="nm-home-week-info">
                     <div className="nm-home-week-title-row">
                       <span className="nm-home-week-title">{weekCfg.title}</span>
+                      {selected && (
+                        <span className="nm-home-tag nm-home-tag--selected">已选中</span>
+                      )}
                       {isRecommended ? (
                         <span className="nm-home-tag nm-home-tag--rec">推荐</span>
                       ) : weekCfg.highlightTag ? (
@@ -920,13 +1033,13 @@ export function HomeView({
           </div>
         </section>
 
-        {/* 第 4~20 周灰色预告入口 */}
-        <section className="nm-home-preview-box" aria-label="第二阶段预告">
+        {/* 第 11~20 周灰色预告入口 */}
+        <section className="nm-home-preview-box" aria-label="第二阶段下半程预告">
           <div className="nm-home-preview-banner">
             <h2 className="nm-home-section-title" style={{ fontSize: 12, color: '#aeb6d8' }}>
-              第 4~20 周 · 网红大排档逆袭路
+              第 11~20 周 · 巅峰夜市嘉年华
             </h2>
-            <span className="nm-home-preview-badge">第二阶段 · 敬请期待</span>
+            <span className="nm-home-preview-badge">第二阶段下半程 · 敬请期待</span>
           </div>
 
           <div className="nm-home-preview-grid">
@@ -969,8 +1082,8 @@ export function HomeView({
             onClick={handleCodexClick}
           >
             <span>美食图鉴</span>
-            <span className="nm-home-codex-pill">
-              {unlockedPhase1Count}/{totalPhase1Foods}
+            <span className="nm-home-codex-pill" data-testid="home-codex-count">
+              {unlockedImplementedCount}/{totalImplementedFoods}
             </span>
           </button>
 

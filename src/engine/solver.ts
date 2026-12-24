@@ -64,12 +64,14 @@ function buildStateKey(state: GameState): string {
   const activeSig = state.activeCustomers
     .map((c) => {
       if (!c) return '_';
-      const left = c.items
+      const unfulfilled = c.items
         .filter((i) => !i.fulfilled)
-        .map((i) => i.foodId)
-        .sort()
-        .join(',');
-      return `${c.uid}:${left}`;
+        .map((i) => i.foodId);
+      if (c.orderedStrict) {
+        return `${c.uid}:${c.strictOrderBroken ? 'B' : 'S'}:${unfulfilled.join(',')}`;
+      }
+      unfulfilled.sort();
+      return `${c.uid}:${unfulfilled.join(',')}`;
     })
     .join(';');
 
@@ -166,6 +168,15 @@ function scoreDeliverableMoveHeuristic(state: GameState, tileUid: string): numbe
 
   if (target.customer.type === 'delivery' && !target.customer.bonusExpired) {
     score += 30;
+  }
+
+  if (target.customer.orderedStrict && !target.customer.strictOrderBroken) {
+    const firstUnfulfilledIdx = target.customer.items.findIndex((i) => !i.fulfilled);
+    if (firstUnfulfilledIdx === target.itemIndex) {
+      score += 60;
+    } else {
+      score -= 40;
+    }
   }
 
   score += countDirectlyExposed(state, tileUid) * 8;

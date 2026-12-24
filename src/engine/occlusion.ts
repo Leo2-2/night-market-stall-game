@@ -5,8 +5,12 @@ import {
   isLocalPointInMask,
 } from './foodMasks';
 
-/** 归一化 1:1 盘面坐标系（0~100）下的贴纸视觉渲染尺寸占比（与 GameBoardView 严格共享真源） */
-export const TILE_VISUAL_SIZE = 21;
+/** 盘面等比逻辑坐标系尺寸（1 单位 X === 1 单位 Y，紧致横矩形 100×68，消除上下多余空位） */
+export const BOARD_LOGICAL_WIDTH = 100;
+export const BOARD_LOGICAL_HEIGHT = 68;
+
+/** 盘面逻辑坐标系下的贴纸视觉渲染边长（与 GameBoardView 严格共享真源） */
+export const TILE_VISUAL_SIZE = 20;
 
 /** 同层食材中心安全间距基准（保留导出以兼容历史引用与单测） */
 export const TILE_WIDTH = 17;

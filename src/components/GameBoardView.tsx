@@ -3,6 +3,8 @@ import { getCustomerStandeeImage } from '../assets/foods/stallsAndAvatars';
 import { soundEngine } from '../audio/soundEngine';
 import { getFoodMeta } from '../data/foodsMeta';
 import {
+  BOARD_LOGICAL_HEIGHT,
+  BOARD_LOGICAL_WIDTH,
   TILE_VISUAL_SIZE,
   UNUSED_TOOL_BONUS,
   calcUnusedToolBonus,
@@ -241,6 +243,12 @@ const BOARD_STYLES = `
   padding: 0 2px;
 }
 
+.nm-gb-customers--triple {
+  gap: 3px;
+  padding: 0;
+  margin: 0 -4px;
+}
+
 .nm-gb-customer-slot {
   position: relative;
   min-width: 0;
@@ -250,6 +258,44 @@ const BOARD_STYLES = `
   align-items: center;
   justify-content: flex-end;
   animation: nm-customer-enter 300ms cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.nm-gb-customer-slot--selectable {
+  cursor: pointer;
+  border-radius: 14px;
+  outline: 2px solid rgba(77, 208, 225, 0.92);
+  outline-offset: -1px;
+  background: radial-gradient(circle at 50% 62%, rgba(77, 208, 225, 0.24) 0%, rgba(18, 32, 52, 0.14) 76%);
+  box-shadow: 0 0 18px rgba(77, 208, 225, 0.45), inset 0 0 12px rgba(77, 208, 225, 0.22);
+  transition: transform 140ms ease, box-shadow 160ms ease;
+}
+
+.nm-gb-customer-slot--selectable:active {
+  transform: scale(0.97);
+}
+
+.nm-gb-select-prompt-pill {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #4dd0e1, #26c6da);
+  color: #0b2229;
+  font-size: 10.5px;
+  font-weight: 900;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 12px rgba(77, 208, 225, 0.78);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: nm-pop-in 200ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.nm-gb-customers--triple .nm-gb-select-prompt-pill {
+  padding: 3px 7px;
+  font-size: 9.5px;
 }
 
 .nm-gb-customer-slot--empty {
@@ -267,6 +313,11 @@ const BOARD_STYLES = `
   font-size: 11px;
   font-weight: 700;
   backdrop-filter: blur(4px);
+}
+
+.nm-gb-customers--triple .nm-gb-empty-pill {
+  padding: 4px 7px;
+  font-size: 9.5px;
 }
 
 @keyframes nm-customer-enter {
@@ -318,6 +369,18 @@ const BOARD_STYLES = `
   box-shadow: 0 3px 0 #3a2318, 0 0 14px rgba(255, 208, 38, 0.5);
 }
 
+.nm-gb-comic-bubble--foodie {
+  background: #fff5e8;
+  border-color: #6b2e0e;
+  box-shadow: 0 3px 0 #6b2e0e, 0 0 12px rgba(255, 138, 61, 0.42);
+}
+
+.nm-gb-comic-bubble--blogger {
+  background: #fff4f8;
+  border-color: #5c2238;
+  box-shadow: 0 3px 0 #5c2238, 0 0 12px rgba(255, 118, 164, 0.4);
+}
+
 .nm-gb-comic-text {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -360,6 +423,14 @@ const BOARD_STYLES = `
   border-top-color: #fff9dc;
 }
 
+.nm-gb-comic-bubble--foodie .nm-gb-comic-tail-fill {
+  border-top-color: #fff5e8;
+}
+
+.nm-gb-comic-bubble--blogger .nm-gb-comic-tail-fill {
+  border-top-color: #fff4f8;
+}
+
 .nm-gb-bubble-badge {
   position: absolute;
   top: -10px;
@@ -381,9 +452,45 @@ const BOARD_STYLES = `
   color: #2b1608;
 }
 
+.nm-gb-bubble-badge--foodie {
+  background: linear-gradient(135deg, #ffb469, #ff7a29);
+  color: #2b1204;
+}
+
+.nm-gb-bubble-badge--blogger {
+  background: linear-gradient(135deg, #ff9ec2, #ff6b9d);
+  color: #2b0e1a;
+}
+
+.nm-gb-bubble-badge--broken {
+  background: #e1e5f2;
+  color: #464d66;
+  border-color: #6b728e;
+}
+
 .nm-gb-bubble-badge--expired {
   background: #d9def0;
   color: #2c334d;
+}
+
+.nm-gb-customers--triple .nm-gb-comic-bubble-wrap {
+  max-width: 100%;
+  margin-bottom: 4px;
+}
+
+.nm-gb-customers--triple .nm-gb-comic-bubble {
+  padding: 4px 6px 5px;
+  font-size: 9.5px;
+  line-height: 1.22;
+  border-radius: 12px;
+  border-width: 2px;
+}
+
+.nm-gb-customers--triple .nm-gb-bubble-badge {
+  right: 4px;
+  top: -9px;
+  padding: 1px 5px;
+  font-size: 8px;
 }
 
 /* 人物立绘本体容器（紧贴档口台面底边站立） */
@@ -395,6 +502,10 @@ const BOARD_STYLES = `
   width: 100%;
   height: clamp(128px, 19.5vh, 174px);
   flex: 0 0 auto;
+}
+
+.nm-gb-customers--triple .nm-gb-standee-stage {
+  height: clamp(108px, 16.5vh, 148px);
 }
 
 .nm-gb-standee-img {
@@ -465,6 +576,22 @@ const BOARD_STYLES = `
   line-height: 1;
 }
 
+.nm-gb-customers--triple .nm-gb-delivery-ring-badge {
+  width: 34px;
+  height: 34px;
+  top: 0;
+  right: 2px;
+}
+
+.nm-gb-customers--triple .nm-gb-timer-ring {
+  width: 34px;
+  height: 34px;
+}
+
+.nm-gb-customers--triple .nm-gb-timer-num {
+  font-size: 9.5px;
+}
+
 .nm-gb-timer-num--warn {
   color: #ffd54f;
 }
@@ -498,11 +625,28 @@ const BOARD_STYLES = `
   backdrop-filter: blur(4px);
 }
 
+.nm-gb-body-orders--multi {
+  max-width: 170px;
+  flex-wrap: wrap;
+}
+
+.nm-gb-customers--triple .nm-gb-body-orders {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  bottom: 4px;
+  max-width: 100%;
+}
+
+.nm-gb-customers--triple .nm-gb-body-orders--multi {
+  max-width: 100%;
+}
+
 .nm-gb-order-slot {
   position: relative;
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
   background: rgba(255, 248, 235, 0.14);
   border: 1.5px dashed rgba(255, 248, 235, 0.45);
   display: flex;
@@ -518,9 +662,103 @@ const BOARD_STYLES = `
   box-shadow: 0 0 10px rgba(92, 230, 154, 0.48);
 }
 
+@keyframes nm-strict-breath {
+  0%, 100% {
+    border-color: #ff85b3;
+    box-shadow: 0 0 6px rgba(255, 118, 164, 0.55), inset 0 0 5px rgba(255, 213, 79, 0.25);
+    transform: scale(1);
+  }
+  50% {
+    border-color: #ffd54f;
+    box-shadow: 0 0 14px rgba(255, 213, 79, 0.92), inset 0 0 8px rgba(255, 118, 164, 0.45);
+    transform: scale(1.06);
+  }
+}
+
+.nm-gb-order-slot--strict-next {
+  border-style: solid;
+  border-width: 2px;
+  border-color: #ffd54f;
+  background: rgba(255, 118, 164, 0.24);
+  animation: nm-strict-breath 1.25s ease-in-out infinite;
+}
+
 .nm-gb-order-slot--compact {
-  width: 35px;
-  height: 35px;
+  width: 52px;
+  height: 52px;
+  border-radius: 11px;
+}
+
+.nm-gb-order-slot--multi {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+}
+
+.nm-gb-customers--triple .nm-gb-order-slot {
+  width: clamp(44px, 11.8vw, 54px);
+  height: clamp(44px, 11.8vw, 54px);
+  border-radius: 10px;
+}
+
+.nm-gb-customers--triple .nm-gb-order-slot--compact {
+  width: clamp(36px, 9.7vw, 45px);
+  height: clamp(36px, 9.7vw, 45px);
+  border-radius: 9px;
+}
+
+.nm-gb-customers--triple .nm-gb-order-slot--multi {
+  width: clamp(35px, 9.4vw, 43px);
+  height: clamp(35px, 9.4vw, 43px);
+  border-radius: 8px;
+}
+
+.nm-gb-order-seq {
+  position: absolute;
+  left: -4px;
+  top: -5px;
+  z-index: 2;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: #ff5e8e;
+  color: #fffdf8;
+  border: 1.5px solid #2b1608;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.nm-gb-order-seq--next {
+  background: #ffd54f;
+  color: #2b1608;
+}
+
+.nm-gb-order-seq--done {
+  background: #5ce69a;
+  color: #0e2418;
+}
+
+.nm-gb-order-seq--broken {
+  background: #7b839e;
+  color: #f0f2fa;
+  border-color: #23283d;
+}
+
+.nm-gb-customers--triple .nm-gb-order-seq {
+  left: -3px;
+  top: -4px;
+  min-width: 13px;
+  height: 13px;
+  font-size: 8.5px;
+  line-height: 10px;
 }
 
 .nm-gb-check-badge {
@@ -542,12 +780,21 @@ const BOARD_STYLES = `
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
 }
 
-/* ====== 中部区：边长取前后中间值，上下仅留极窄过渡边、无多余蓝色空白 ====== */
+.nm-gb-customers--triple .nm-gb-check-badge {
+  right: -3px;
+  bottom: -3px;
+  width: 13px;
+  height: 13px;
+  font-size: 8.5px;
+}
+
+/* ====== 中部区：紧致压缩边框及背景占位，让杂乱食物群贴满框内无多余上下空位 ====== */
 .nm-gb-mid {
-  flex: 0 0 clamp(296px, 43.5%, 384px);
+  flex: 0 0 auto;
   min-height: 0;
   position: relative;
-  padding: 8px 12px;
+  z-index: 4;
+  padding: 5px 12px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -558,12 +805,14 @@ const BOARD_STYLES = `
 
 .nm-gb-mat {
   position: relative;
-  width: 100%;
-  height: 100%;
+  width: min(100%, 396px, calc(clamp(216px, 33.5vh, 268px) * 100 / 68));
+  aspect-ratio: 100 / 68;
+  max-height: clamp(216px, 33.5vh, 268px);
+  padding: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 18px;
+  border-radius: 16px;
   /* 温润低饱和暖木亚麻桌布 + 顶部摊位灯光暖晕，呼应手绘夜市画风（GDD 7.1） */
   background:
     radial-gradient(ellipse 72% 28% at 50% 0%, rgba(255, 196, 108, 0.15) 0%, transparent 100%),
@@ -577,15 +826,76 @@ const BOARD_STYLES = `
     radial-gradient(circle at 50% 46%, #493e44 0%, #352f3a 62%, #262535 100%);
   border: 1.5px solid rgba(255, 202, 124, 0.26);
   box-shadow:
-    inset 0 8px 24px rgba(0, 0, 0, 0.44),
-    inset 0 0 0 5px rgba(255, 244, 224, 0.032),
-    0 6px 18px rgba(6, 9, 20, 0.4);
+    inset 0 8px 20px rgba(0, 0, 0, 0.44),
+    inset 0 0 0 4px rgba(255, 244, 224, 0.032),
+    0 5px 16px rgba(6, 9, 20, 0.4);
   overflow: hidden;
 }
 
 .nm-gb-board-layer {
   position: relative;
   flex: 0 0 auto;
+}
+
+@keyframes nm-wok-toss-mat {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  18% { transform: translate3d(-4px, -6px, 0) rotate(-1.5deg) scale(1.015); }
+  38% { transform: translate3d(5px, -8px, 0) rotate(1.7deg) scale(1.025); }
+  58% { transform: translate3d(-4px, 3px, 0) rotate(-1.1deg) scale(0.99); }
+  78% { transform: translate3d(3px, -3px, 0) rotate(0.7deg) scale(1.008); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes nm-wok-toss-board {
+  0% { transform: scale(1) rotate(0deg); }
+  28% { transform: scale(1.04) translateY(-4px) rotate(-1.2deg); }
+  62% { transform: scale(0.97) translateY(2px) rotate(1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.nm-gb-mat--shuffling {
+  animation: nm-wok-toss-mat 420ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+  border-color: rgba(255, 183, 77, 0.72);
+  box-shadow:
+    inset 0 8px 20px rgba(0, 0, 0, 0.44),
+    0 0 22px rgba(255, 148, 64, 0.56);
+}
+
+.nm-gb-board--shuffling {
+  animation: nm-wok-toss-board 420ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.nm-gb-callnext-banner {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  margin: 0 auto;
+  z-index: 250;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  padding: 5px 7px 5px 10px;
+  border-radius: 999px;
+  background: rgba(12, 24, 38, 0.92);
+  border: 1.5px solid rgba(77, 208, 225, 0.85);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), 0 0 14px rgba(77, 208, 225, 0.32);
+  color: #e4fbff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  animation: nm-pop-in 200ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.nm-gb-callnext-cancel {
+  border: none;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
 }
 
 .nm-gb-tile-wrap {
@@ -821,6 +1131,13 @@ const BOARD_STYLES = `
   gap: 8px;
 }
 
+.nm-gb-toolbar--quad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
 .nm-gb-tool-btn {
   flex: 1 1 0;
   height: 40px;
@@ -834,7 +1151,30 @@ const BOARD_STYLES = `
   justify-content: space-between;
   gap: 6px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32);
-  transition: transform 110ms ease, opacity 160ms ease, border-color 160ms ease;
+  transition: transform 110ms ease, opacity 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.nm-gb-toolbar--quad .nm-gb-tool-btn {
+  height: 44px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.nm-gb-tool-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  width: 100%;
+}
+
+.nm-gb-tool-icon {
+  font-size: 13px;
+  line-height: 1;
 }
 
 .nm-gb-tool-btn:active:not(:disabled) {
@@ -852,6 +1192,21 @@ const BOARD_STYLES = `
   background: linear-gradient(135deg, rgba(28, 64, 82, 0.95), rgba(24, 36, 58, 0.95));
 }
 
+.nm-gb-tool-btn--shuffle {
+  border-color: rgba(255, 138, 61, 0.56);
+  background: linear-gradient(135deg, rgba(84, 48, 34, 0.96), rgba(44, 30, 48, 0.96));
+}
+
+.nm-gb-tool-btn--callnext {
+  border-color: rgba(77, 208, 225, 0.56);
+  background: linear-gradient(135deg, rgba(32, 58, 92, 0.96), rgba(24, 34, 62, 0.96));
+}
+
+.nm-gb-tool-btn--selecting {
+  border-color: #4dd0e1;
+  box-shadow: 0 0 0 2px rgba(77, 208, 225, 0.45), 0 0 14px rgba(77, 208, 225, 0.55);
+}
+
 .nm-gb-tool-text {
   display: flex;
   flex-direction: column;
@@ -864,6 +1219,16 @@ const BOARD_STYLES = `
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.nm-gb-toolbar--quad .nm-gb-tool-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nm-gb-tool-sub {
@@ -885,6 +1250,18 @@ const BOARD_STYLES = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.nm-gb-toolbar--quad .nm-gb-tool-count {
+  min-width: 20px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 9.5px;
+}
+
+.nm-gb-tool-count--orange {
+  background: #ffab5e;
+  color: #2b1204;
 }
 
 .nm-gb-tool-count--cyan {
@@ -912,11 +1289,22 @@ const BOARD_STYLES = `
   white-space: nowrap;
 }
 
+.nm-gb-bonus-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--nm-neon-green);
+  line-height: 1.15;
+}
+
 /* 暂停弹层 */
 .nm-gb-pause-overlay {
   position: fixed;
   inset: 0;
-  z-index: 52;
+  z-index: 1000;
   background: rgba(7, 10, 22, 0.78);
   backdrop-filter: blur(6px);
   display: flex;
@@ -994,6 +1382,20 @@ function getCenterPoint(el: Element | null | undefined): Point2D | null {
   };
 }
 
+const CIRCLED_NUMS = ['①', '②', '③', '④', '⑤'] as const;
+function toCircledNumber(n: number): string {
+  return CIRCLED_NUMS[n - 1] ?? String(n);
+}
+
+interface TurnCoordinates {
+  startPt?: Point2D;
+  startRotation?: number;
+  trayPoints: Map<number, Point2D>;
+  customerCardPoints: Map<number, Point2D>;
+  customerItemPoints: Map<string, Point2D>;
+  boardCenter: Point2D;
+}
+
 /**
  * 9:16 竖屏三区游戏主舞台（顶部 28% / 中部 50% / 底部 22%）
  */
@@ -1017,7 +1419,7 @@ export function GameBoardView({
   );
   const [paused, setPaused] = useState(false);
   const [tutorialHidden, setTutorialHidden] = useState(false);
-  const [matSize, setMatSize] = useState({ width: 356, height: 356 });
+  const [matSize, setMatSize] = useState({ width: 380, height: 258 });
   const [celebrateBackdrop, setCelebrateBackdrop] = useState(false);
 
   // 局部微交互动效状态
@@ -1029,6 +1431,8 @@ export function GameBoardView({
   const [ghostTrayTiles, setGhostTrayTiles] = useState<Record<number, FoodTile>>({});
   const [unlockFlashTrayIdx, setUnlockFlashTrayIdx] = useState<number | null>(null);
   const [chainGlowTrayIdx, setChainGlowTrayIdx] = useState<Record<number, boolean>>({});
+  const [shufflingMat, setShufflingMat] = useState(false);
+  const [selectingCallNext, setSelectingCallNext] = useState(false);
 
   // DOM 定位引用（供 FlyingFoodLayer 精确采样起终点坐标）
   const matRef = useRef<HTMLDivElement | null>(null);
@@ -1078,6 +1482,8 @@ export function GameBoardView({
     setGhostTrayTiles({});
     setUnlockFlashTrayIdx(null);
     setChainGlowTrayIdx({});
+    setShufflingMat(false);
+    setSelectingCallNext(false);
     startWallRef.current = performance.now();
     pausedAccumRef.current = 0;
     pauseStartedRef.current = null;
@@ -1184,26 +1590,27 @@ export function GameBoardView({
     [scheduleFx]
   );
 
-  // 核心点击食材交互 + 抛物线飞菜 + 空盘连锁解套 120ms 阶梯演出
-  const handleTileClick = useCallback(
-    (tile: FoodTile) => {
-      if (paused || gameState.status !== 'playing') return;
-      soundEngine.unlock();
+  const canCallNext = canUseTool(gameState, 'callNext');
 
-      // 被压盖食材轻抖提示（绝不触发误操作）
-      if (tile.coveredBy.length > 0) {
-        soundEngine.playClick();
-        setBlockedShakeUid(null);
-        window.requestAnimationFrame(() => setBlockedShakeUid(tile.uid));
-        scheduleFx(() => setBlockedShakeUid((cur) => (cur === tile.uid ? null : cur)), 240);
-        return;
+  // Esc、暂停或叫号工具不可用时自动退出「轻选客模式」
+  useEffect(() => {
+    if (!selectingCallNext) return;
+    if (paused || !canCallNext) {
+      setSelectingCallNext(false);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectingCallNext(false);
       }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectingCallNext, paused, canCallNext]);
 
-      // 采样起点与各槽位当前屏幕坐标（在 state 变更前抓取）
-      const startPt =
-        getCenterPoint(tileElRefs.current.get(tile.uid)) ??
-        getCenterPoint(boardRef.current) ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-
+  // 采样动效所需起终点坐标（需在状态更新前采集）
+  const captureTurnCoordinates = useCallback(
+    (startPt?: Point2D, startRotation?: number): TurnCoordinates => {
       const trayPoints = new Map<number, Point2D>();
       for (let idx = 0; idx < 5; idx += 1) {
         const pt = getCenterPoint(traySlotRefs.current.get(idx));
@@ -1224,57 +1631,58 @@ export function GameBoardView({
         }
       }
 
-      const elapsedMs = getCurrentElapsedMs();
-      const nextState = gameReducer(gameState, {
-        type: 'CLICK_TILE',
-        tileUid: tile.uid,
-        elapsedMs,
-      });
+      const boardCenter = getCenterPoint(boardRef.current) ?? {
+        x: window.innerWidth / 2,
+        y: window.innerHeight * 0.45,
+      };
 
-      if (nextState === gameState) {
-        soundEngine.playClick();
-        return;
-      }
+      return {
+        startPt,
+        startRotation,
+        trayPoints,
+        customerCardPoints,
+        customerItemPoints,
+        boardCenter,
+      };
+    },
+    [gameState.activeCustomers]
+  );
 
-      soundEngine.playPick();
-      setGameState(nextState);
-
-      // 若是教学关首步，轻轻收起气泡（至少体验过一次操作）
-      if (week === 1 && !tutorialSeen && !tutorialHidden) {
-        setTutorialHidden(true);
-        onDismissTutorial();
-      }
-
+  // 统一事件动效与终局结算管线（CLICK_TILE 与 USE_TOOL('callNext') 共同复用）
+  const processTurnEvents = useCallback(
+    (prevState: GameState, nextState: GameState, coords: TurnCoordinates) => {
       const events = nextState.lastEvents;
+      const startPt = coords.startPt ?? coords.boardCenter;
+      const startRotation = coords.startRotation ?? 0;
       let maxFlyEndMs = 220;
 
-      // 1. 直接飞菜事件 / 暂存空盘事件
+      // 1. 直接飞菜事件 / 暂存空盘事件 / 解锁压盖事件
       for (const evt of events) {
         if (evt.type === 'tile_to_customer' && !evt.isChain) {
-          const itemKey = `${evt.customerSlotIndex}_${evt.itemIndex}`;
+          const itemHideKey = `${evt.customerUid}_${evt.itemIndex}`;
+          const itemPosKey = `${evt.customerSlotIndex}_${evt.itemIndex}`;
           const toPt =
-            customerItemPoints.get(itemKey) ??
-            customerCardPoints.get(evt.customerSlotIndex) ??
+            coords.customerItemPoints.get(itemPosKey) ??
+            coords.customerCardPoints.get(evt.customerSlotIndex) ??
             { x: window.innerWidth / 2, y: 120 };
 
           soundEngine.playServe(evt.combo);
 
-          // 飞行中先隐藏对勾高亮，落位瞬间果冻弹出打勾！
-          setHiddenCustomerItems((prev) => ({ ...prev, [itemKey]: true }));
+          setHiddenCustomerItems((prev) => ({ ...prev, [itemHideKey]: true }));
           flyLayerRef.current?.launchFood({
             foodId: evt.foodId,
             from: startPt,
             to: toPt,
             size: 60,
             durationMs: 205,
-            startRotation: tile.rotation,
+            startRotation,
             onLand: () => {
               setHiddenCustomerItems((prev) => {
                 const copy = { ...prev };
-                delete copy[itemKey];
+                delete copy[itemHideKey];
                 return copy;
               });
-              triggerJelly(`cust_${itemKey}`);
+              triggerJelly(`cust_${itemHideKey}`);
               flyLayerRef.current?.spawnBurst({ x: toPt.x, y: toPt.y, count: 6 });
             },
           });
@@ -1293,7 +1701,7 @@ export function GameBoardView({
         }
 
         if (evt.type === 'tile_to_tray') {
-          const toPt = trayPoints.get(evt.trayIndex) ?? {
+          const toPt = coords.trayPoints.get(evt.trayIndex) ?? {
             x: window.innerWidth / 2,
             y: window.innerHeight - 110,
           };
@@ -1305,7 +1713,7 @@ export function GameBoardView({
             to: toPt,
             size: 56,
             durationMs: 195,
-            startRotation: tile.rotation,
+            startRotation,
             onLand: () => {
               setHiddenTraySlots((prev) => {
                 const copy = { ...prev };
@@ -1330,42 +1738,56 @@ export function GameBoardView({
             });
           }, 340);
         }
-
-        if (evt.type === 'timer_expired') {
-          // 统一交由 useEffect 去重播放超时音效与提示
-        }
       }
 
-      // 2. 空盘连锁解套多米诺演出（按 120ms 阶梯依次飞出 + 递增五声音阶 + 炫彩飘字）
+      // 2. 探店美食博主乱序温和提示（直接上菜或连锁上菜破序均触发）
+      const brokenEvents = events.filter(
+        (e): e is Extract<(typeof events)[number], { type: 'blogger_order_broken' }> =>
+          e.type === 'blogger_order_broken'
+      );
+      for (const evt of brokenEvents) {
+        const cPt = coords.customerCardPoints.get(evt.slotIndex) ?? {
+          x: window.innerWidth / 2,
+          y: 120,
+        };
+        flyLayerRef.current?.spawnToast({
+          text: '乱序啦 · 仍可继续出餐',
+          x: cPt.x,
+          y: Math.max(86, cPt.y - 12),
+          tone: 'info',
+          delayMs: 140,
+          durationMs: 1280,
+        });
+      }
+
+      // 3. 空盘连锁解套多米诺演出（按 120ms 阶梯依次飞出 + 递增五声音阶 + 炫彩飘字）
       const chainEvents = events.filter(
         (e): e is Extract<(typeof events)[number], { type: 'tile_to_customer' }> =>
           e.type === 'tile_to_customer' && e.isChain
       );
 
       if (chainEvents.length > 0) {
-        const boardCenter = getCenterPoint(boardRef.current) ?? {
-          x: window.innerWidth / 2,
-          y: window.innerHeight * 0.45,
-        };
-
-        // 起飞前先保留空盘内即将飞出的食材虚影，确保真正“从盘子里按阶梯飞起”
         const pendingGhosts: Record<number, FoodTile> = {};
+        const hiddenChainKeys: Record<string, boolean> = {};
         for (const evt of chainEvents) {
+          hiddenChainKeys[`${evt.customerUid}_${evt.itemIndex}`] = true;
           const idx = evt.fromTrayIndex;
           if (idx === undefined) continue;
-          const prevTile = gameState.tiles.find((t) => t.uid === evt.tileUid);
+          const prevTile = prevState.tiles.find((t) => t.uid === evt.tileUid);
           if (prevTile) pendingGhosts[idx] = prevTile;
         }
         if (Object.keys(pendingGhosts).length > 0) {
           setGhostTrayTiles((prev) => ({ ...prev, ...pendingGhosts }));
         }
+        if (Object.keys(hiddenChainKeys).length > 0) {
+          setHiddenCustomerItems((prev) => ({ ...prev, ...hiddenChainKeys }));
+        }
 
-        // 炫彩大飘字：「连锁解套 ×2/×3!」
         flyLayerRef.current?.spawnToast({
           text: `连锁解套 ×${chainEvents.length}！`,
           subText: chainEvents.length >= 2 ? '多米诺爆单爽翻天~' : '空盘秒腾位！',
-          x: boardCenter.x,
-          y: boardCenter.y - 28,
+          x: coords.boardCenter.x,
+          y: coords.boardCenter.y - 28,
           tone: 'chain',
           delayMs: 165,
           durationMs: 1080,
@@ -1374,12 +1796,18 @@ export function GameBoardView({
         chainEvents.forEach((evt, idx) => {
           const delayMs = 190 + idx * 120;
           const fromTrayIdx = evt.fromTrayIndex ?? 0;
-          const fromPt = trayPoints.get(fromTrayIdx) ?? {
+          const itemHideKey = `${evt.customerUid}_${evt.itemIndex}`;
+          const samePrevCustomer =
+            prevState.activeCustomers[evt.customerSlotIndex]?.uid === evt.customerUid;
+          const fromPt = coords.trayPoints.get(fromTrayIdx) ?? {
             x: window.innerWidth / 2,
             y: window.innerHeight - 110,
           };
           const toPt =
-            customerCardPoints.get(evt.customerSlotIndex) ?? {
+            (samePrevCustomer
+              ? coords.customerItemPoints.get(`${evt.customerSlotIndex}_${evt.itemIndex}`)
+              : undefined) ??
+            coords.customerCardPoints.get(evt.customerSlotIndex) ?? {
               x: window.innerWidth / 2,
               y: 120,
             };
@@ -1410,7 +1838,14 @@ export function GameBoardView({
               }, 260);
             },
             onLand: () => {
+              setHiddenCustomerItems((prev) => {
+                if (!(itemHideKey in prev)) return prev;
+                const copy = { ...prev };
+                delete copy[itemHideKey];
+                return copy;
+              });
               triggerJelly(`cust_card_${evt.customerSlotIndex}`);
+              triggerJelly(`cust_${itemHideKey}`);
               flyLayerRef.current?.spawnBurst({
                 x: toPt.x,
                 y: toPt.y,
@@ -1433,24 +1868,35 @@ export function GameBoardView({
         });
       }
 
-      // 3. 食客结账离场口碑飘字（含外卖小哥准时达彩蛋）
+      // 4. 食客结账离场口碑飘字与特殊食客音效（与 playCustomerComplete 去重，不叠播）
       const completedEvents = events.filter(
         (e): e is Extract<(typeof events)[number], { type: 'customer_completed' }> =>
           e.type === 'customer_completed'
       );
       completedEvents.forEach((evt, idx) => {
         const delayMs = 240 + idx * 140 + (chainEvents.length > 0 && idx > 0 ? 180 : 0);
-        const cPt = customerCardPoints.get(evt.slotIndex) ?? {
+        const cPt = coords.customerCardPoints.get(evt.slotIndex) ?? {
           x: window.innerWidth / 2,
           y: 120,
         };
         const subParts: string[] = [];
         if (evt.speedBonus >= 50) subParts.push(`极速+${evt.speedBonus}`);
         else if (evt.speedBonus > 0) subParts.push(`热乎+${evt.speedBonus}`);
-        if (evt.specialBonus > 0) subParts.push(`准时达+${evt.specialBonus}`);
+        if (evt.specialBonus > 0) {
+          if (evt.customerType === 'delivery') subParts.push(`准时达+${evt.specialBonus}`);
+          else if (evt.customerType === 'foodie') subParts.push(`大胃王+${evt.specialBonus}`);
+          else if (evt.customerType === 'blogger') subParts.push(`完美顺序+${evt.specialBonus}`);
+          else subParts.push(`彩蛋+${evt.specialBonus}`);
+        }
 
         scheduleFx(() => {
-          soundEngine.playCustomerComplete();
+          if (evt.customerType === 'foodie') {
+            soundEngine.playFoodieComplete();
+          } else if (evt.customerType === 'blogger' && evt.specialBonus > 0) {
+            soundEngine.playBloggerPerfect();
+          } else {
+            soundEngine.playCustomerComplete();
+          }
         }, delayMs);
 
         flyLayerRef.current?.spawnToast({
@@ -1464,7 +1910,7 @@ export function GameBoardView({
         });
       });
 
-      // 4. 通关 / 爆盘失败（留出最后一道飞菜落位收尾时间）
+      // 5. 通关 / 爆盘失败（留出最后一道飞菜落位收尾时间）
       if (nextState.status === 'won' && settledSessionRef.current !== sessionKey) {
         settledSessionRef.current = sessionKey;
         setCelebrateBackdrop(true);
@@ -1480,25 +1926,74 @@ export function GameBoardView({
         }, Math.max(420, maxFlyEndMs + 160));
       }
     },
+    [scheduleFx, triggerJelly, sessionKey, onGameWon, onGameFailed]
+  );
+
+  // 核心点击食材交互 + 抛物线飞菜 + 统一事件演出管线
+  const handleTileClick = useCallback(
+    (tile: FoodTile) => {
+      if (paused || gameState.status !== 'playing') return;
+      if (selectingCallNext) {
+        setSelectingCallNext(false);
+      }
+      soundEngine.unlock();
+
+      // 被压盖食材轻抖提示（绝不触发误操作）
+      if (tile.coveredBy.length > 0) {
+        soundEngine.playClick();
+        setBlockedShakeUid(null);
+        window.requestAnimationFrame(() => setBlockedShakeUid(tile.uid));
+        scheduleFx(() => setBlockedShakeUid((cur) => (cur === tile.uid ? null : cur)), 240);
+        return;
+      }
+
+      const startPt =
+        getCenterPoint(tileElRefs.current.get(tile.uid)) ??
+        getCenterPoint(boardRef.current) ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const coords = captureTurnCoordinates(startPt, tile.rotation);
+
+      const elapsedMs = getCurrentElapsedMs();
+      const nextState = gameReducer(gameState, {
+        type: 'CLICK_TILE',
+        tileUid: tile.uid,
+        elapsedMs,
+      });
+
+      if (nextState === gameState) {
+        soundEngine.playClick();
+        return;
+      }
+
+      soundEngine.playPick();
+      setGameState(nextState);
+
+      // 若是教学关首步，轻轻收起气泡（至少体验过一次操作）
+      if (week === 1 && !tutorialSeen && !tutorialHidden) {
+        setTutorialHidden(true);
+        onDismissTutorial();
+      }
+
+      processTurnEvents(gameState, nextState, coords);
+    },
     [
       paused,
       gameState,
+      selectingCallNext,
+      captureTurnCoordinates,
       getCurrentElapsedMs,
       week,
       tutorialSeen,
       tutorialHidden,
       onDismissTutorial,
       scheduleFx,
-      triggerJelly,
-      sessionKey,
-      onGameWon,
-      onGameFailed,
+      processTurnEvents,
     ]
   );
 
   // 使用免费工具：撤回一步
   const handleUndo = useCallback(() => {
     if (paused || !canUseTool(gameState, 'undo')) return;
+    setSelectingCallNext(false);
     soundEngine.unlock();
     const nextState = gameReducer(gameState, { type: 'USE_TOOL', tool: 'undo' });
     if (nextState === gameState) return;
@@ -1522,6 +2017,7 @@ export function GameBoardView({
   // 使用免费工具：临时加盘（解锁第 5 盘位）
   const handleAddTray = useCallback(() => {
     if (paused || !canUseTool(gameState, 'addTray')) return;
+    setSelectingCallNext(false);
     soundEngine.unlock();
     const nextState = gameReducer(gameState, { type: 'USE_TOOL', tool: 'addTray' });
     if (nextState === gameState) return;
@@ -1555,16 +2051,106 @@ export function GameBoardView({
     }
   }, [paused, gameState, scheduleFx]);
 
-  // 严格 1:1 等比正方形盘面边长与实时贴纸像素尺寸，保证屏幕所见叠层与引擎判定 100% 一致
-  const boardSide = useMemo(
-    () => Math.max(220, Math.floor(Math.min(matSize.width, matSize.height))),
-    [matSize.width, matSize.height]
+  // 使用免费工具：颠勺洗牌（~420ms 颠勺抖动 + 锅气音效 + 飘字）
+  const handleShuffle = useCallback(() => {
+    if (paused || !canUseTool(gameState, 'shuffle')) return;
+    setSelectingCallNext(false);
+    soundEngine.unlock();
+    const nextState = gameReducer(gameState, { type: 'USE_TOOL', tool: 'shuffle' });
+    if (nextState === gameState) return;
+
+    soundEngine.playShuffle();
+    setGameState(nextState);
+    setShufflingMat(false);
+    window.requestAnimationFrame(() => {
+      setShufflingMat(true);
+      scheduleFx(() => setShufflingMat(false), 430);
+    });
+
+    const boardPt = getCenterPoint(boardRef.current);
+    if (boardPt) {
+      flyLayerRef.current?.spawnBurst({
+        x: boardPt.x,
+        y: boardPt.y,
+        color: '#FF9F43',
+        count: 10,
+      });
+      flyLayerRef.current?.spawnToast({
+        text: '热锅颠一颠！',
+        x: boardPt.x,
+        y: boardPt.y - 24,
+        tone: 'special',
+        durationMs: 920,
+      });
+    }
+  }, [paused, gameState, scheduleFx]);
+
+  // 执行吆喝叫号（支持指定客户或自动选最卡客户）并接入统一事件动效管线
+  const executeCallNext = useCallback(
+    (targetCustomerUid?: string) => {
+      if (paused || !canUseTool(gameState, 'callNext')) {
+        setSelectingCallNext(false);
+        return;
+      }
+      soundEngine.unlock();
+      const coords = captureTurnCoordinates();
+      const nextState = gameReducer(gameState, {
+        type: 'USE_TOOL',
+        tool: 'callNext',
+        targetCustomerUid,
+      });
+      setSelectingCallNext(false);
+      if (nextState === gameState) return;
+
+      soundEngine.playCallNext();
+      setGameState(nextState);
+
+      const calledEvt = nextState.lastEvents.find(
+        (e): e is Extract<(typeof nextState.lastEvents)[number], { type: 'customer_called_next' }> =>
+          e.type === 'customer_called_next'
+      );
+      const slotIdx = calledEvt?.slotIndex ?? 0;
+      const cPt = coords.customerCardPoints.get(slotIdx) ?? coords.boardCenter;
+      triggerJelly(`cust_card_${slotIdx}`);
+      flyLayerRef.current?.spawnToast({
+        text: '下位先来！',
+        x: cPt.x,
+        y: Math.max(74, cPt.y - 24),
+        tone: 'unlock',
+        durationMs: 900,
+      });
+
+      processTurnEvents(gameState, nextState, coords);
+    },
+    [paused, gameState, captureTurnCoordinates, triggerJelly, processTurnEvents]
   );
 
-  const tileSize = useMemo(
-    () => Math.round(boardSide * (TILE_VISUAL_SIZE / 100)),
-    [boardSide]
-  );
+  // 点击底部「吆喝叫号」按钮：首次进入轻选客模式，再点一次自动换走最卡顾客
+  const handleCallNextButtonClick = useCallback(() => {
+    if (paused || !canUseTool(gameState, 'callNext')) return;
+    soundEngine.unlock();
+    if (!selectingCallNext) {
+      soundEngine.playClick();
+      setSelectingCallNext(true);
+      return;
+    }
+    executeCallNext(undefined);
+  }, [paused, gameState, selectingCallNext, executeCallNext]);
+
+  // 严格按 BOARD_LOGICAL_WIDTH × BOARD_LOGICAL_HEIGHT (100×68) 等比缩放，确保屏幕所见叠层与引擎 100% 一致
+  const { boardPxWidth, boardPxHeight, tileSize } = useMemo(() => {
+    const innerW = Math.max(200, matSize.width - 8);
+    const innerH = Math.max(136, matSize.height - 8);
+    const unitScale = Math.min(
+      innerW / BOARD_LOGICAL_WIDTH,
+      innerH / BOARD_LOGICAL_HEIGHT
+    );
+    return {
+      boardPxWidth: Math.round(unitScale * BOARD_LOGICAL_WIDTH),
+      boardPxHeight: Math.round(unitScale * BOARD_LOGICAL_HEIGHT),
+      tileSize: Math.round(unitScale * TILE_VISUAL_SIZE),
+    };
+  }, [matSize.width, matSize.height]);
 
   // 当前盘面食材（按层升序，保证上层渲染和命中都在下层之上）
   const boardTiles = useMemo(
@@ -1586,8 +2172,8 @@ export function GameBoardView({
       ) {
         const rect = boardEl.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
-          const boardX = ((event.clientX - rect.left) / rect.width) * 100;
-          const boardY = ((event.clientY - rect.top) / rect.height) * 100;
+          const boardX = ((event.clientX - rect.left) / rect.width) * BOARD_LOGICAL_WIDTH;
+          const boardY = ((event.clientY - rect.top) / rect.height) * BOARD_LOGICAL_HEIGHT;
 
           if (!isBoardPointOnTile(tile, boardX, boardY, TILE_VISUAL_SIZE, 0)) {
             // 按层级从高到低寻找真实可见轮廓被点中的贴纸
@@ -1664,7 +2250,13 @@ export function GameBoardView({
 
   const canUndo = canUseTool(gameState, 'undo');
   const canAddTray = canUseTool(gameState, 'addTray');
+  const canShuffle = canUseTool(gameState, 'shuffle');
   const hasLockedTray = gameState.traySlots.some((s) => s.locked);
+  const isTripleCustomers = gameState.activeCustomers.length >= 3;
+  const hasQuadTools =
+    week >= 4 ||
+    gameState.config.tools.shuffle > 0 ||
+    gameState.config.tools.callNext > 0;
 
   const renderCustomerCard = (customer: CustomerOrder | null, slotIndex: number) => {
     if (!customer) {
@@ -1702,7 +2294,7 @@ export function GameBoardView({
           ? '#ffd54f'
           : '#5ce69a';
 
-    const ringRadius = 17.5;
+    const ringRadius = isTripleCustomers ? 14 : 17.5;
     const ringCirc = 2 * Math.PI * ringRadius;
     const ringDashOffset = ringCirc * (1 - ratio);
 
@@ -1714,8 +2306,29 @@ export function GameBoardView({
           : 'waiting';
 
     const standeeUrl = getCustomerStandeeImage(customer.type, customer.avatarId);
+    const isMultiRowOrder = customer.items.length >= 4;
     const isCompactOrder = customer.items.length >= 3;
     const cardJelly = Boolean(jellyPulses[`cust_card_${slotIndex}`]);
+
+    const isBlogger = customer.type === 'blogger';
+    const isBloggerStrictActive =
+      isBlogger && Boolean(customer.orderedStrict) && !customer.strictOrderBroken;
+    const nextStrictItemIdx = isBloggerStrictActive
+      ? customer.items.findIndex((i) => !i.fulfilled)
+      : -1;
+    const isSelectableTarget = selectingCallNext && canCallNext;
+
+    const stickerSize = isTripleCustomers
+      ? isMultiRowOrder
+        ? 42
+        : isCompactOrder
+          ? 44
+          : 52
+      : isMultiRowOrder
+        ? 44
+        : isCompactOrder
+          ? 50
+          : 56;
 
     return (
       <div
@@ -1724,16 +2337,44 @@ export function GameBoardView({
           if (el) customerCardRefs.current.set(slotIndex, el);
           else customerCardRefs.current.delete(slotIndex);
         }}
+        role={isSelectableTarget ? 'button' : undefined}
+        tabIndex={isSelectableTarget ? 0 : undefined}
+        aria-label={isSelectableTarget ? `换走 ${customer.displayName ?? '该食客'}` : undefined}
         data-customer-slot={slotIndex}
+        data-customer-uid={customer.uid}
         data-customer-type={customer.type}
         data-delivery-expired={customer.bonusExpired ? 'true' : 'false'}
+        data-strict-broken={customer.strictOrderBroken ? 'true' : 'false'}
         className={[
           'nm-gb-customer-slot',
           cardJelly ? 'nm-gb-jelly' : '',
+          isSelectableTarget ? 'nm-gb-customer-slot--selectable' : '',
         ]
           .filter(Boolean)
           .join(' ')}
+        onClick={
+          isSelectableTarget
+            ? () => executeCallNext(customer.uid)
+            : undefined
+        }
+        onKeyDown={
+          isSelectableTarget
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  executeCallNext(customer.uid);
+                }
+              }
+            : undefined
+        }
       >
+        {/* 叫号选客模式提示徽标 */}
+        {isSelectableTarget && (
+          <span className="nm-gb-select-prompt-pill" data-testid={`call-next-target-${slotIndex}`}>
+            点此换走
+          </span>
+        )}
+
         {/* 漫画尖尾对话气泡 */}
         <div className="nm-gb-comic-bubble-wrap">
           <div
@@ -1741,6 +2382,8 @@ export function GameBoardView({
               'nm-gb-comic-bubble',
               isAlmostDone ? 'nm-gb-comic-bubble--almost' : '',
               timedDelivery ? 'nm-gb-comic-bubble--delivery' : '',
+              customer.type === 'foodie' ? 'nm-gb-comic-bubble--foodie' : '',
+              isBlogger ? 'nm-gb-comic-bubble--blogger' : '',
             ]
               .filter(Boolean)
               .join(' ')}
@@ -1756,6 +2399,21 @@ export function GameBoardView({
                 ].join(' ')}
               >
                 {timedDelivery ? '准时 +150' : '超时不判负'}
+              </span>
+            ) : customer.type === 'foodie' ? (
+              <span className="nm-gb-bubble-badge nm-gb-bubble-badge--foodie">
+                大胃王 +180
+              </span>
+            ) : isBlogger ? (
+              <span
+                className={[
+                  'nm-gb-bubble-badge',
+                  customer.strictOrderBroken
+                    ? 'nm-gb-bubble-badge--broken'
+                    : 'nm-gb-bubble-badge--blogger',
+                ].join(' ')}
+              >
+                {customer.strictOrderBroken ? '已乱序' : '顺序 +200'}
               </span>
             ) : isAlmostDone ? (
               <span className="nm-gb-bubble-badge">差 1 样换客</span>
@@ -1786,7 +2444,7 @@ export function GameBoardView({
               type={customer.type}
               avatarId={customer.avatarId}
               mood={mood}
-              size={104}
+              size={isTripleCustomers ? 84 : 104}
             />
           )}
 
@@ -1795,25 +2453,25 @@ export function GameBoardView({
             <div className="nm-gb-delivery-ring-badge">
               <svg
                 className="nm-gb-timer-ring"
-                viewBox="0 0 42 42"
+                viewBox={isTripleCustomers ? '0 0 34 34' : '0 0 42 42'}
                 aria-hidden="true"
                 data-testid={`delivery-ring-${slotIndex}`}
               >
                 <circle
-                  cx="21"
-                  cy="21"
+                  cx={isTripleCustomers ? 17 : 21}
+                  cy={isTripleCustomers ? 17 : 21}
                   r={ringRadius}
                   fill="none"
                   stroke="rgba(255,255,255,0.22)"
-                  strokeWidth="3.5"
+                  strokeWidth={isTripleCustomers ? '3' : '3.5'}
                 />
                 <circle
-                  cx="21"
-                  cy="21"
+                  cx={isTripleCustomers ? 17 : 21}
+                  cy={isTripleCustomers ? 17 : 21}
                   r={ringRadius}
                   fill="none"
                   stroke={ringColor}
-                  strokeWidth="3.5"
+                  strokeWidth={isTripleCustomers ? '3' : '3.5'}
                   strokeLinecap="round"
                   strokeDasharray={ringCirc}
                   strokeDashoffset={ringDashOffset}
@@ -1839,38 +2497,75 @@ export function GameBoardView({
           )}
 
           {/* 顾客想要的食物：直接放在人物身上 */}
-          <div className="nm-gb-body-orders" aria-label="食客订单">
+          <div
+            className={[
+              'nm-gb-body-orders',
+              isMultiRowOrder ? 'nm-gb-body-orders--multi' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label="食客订单"
+          >
             {customer.items.map((item, itemIdx) => {
-              const itemKey = `${slotIndex}_${itemIdx}`;
-              const visuallyDone = item.fulfilled && !hiddenCustomerItems[itemKey];
-              const itemJelly = Boolean(jellyPulses[`cust_${itemKey}`]);
+              const itemPosKey = `${slotIndex}_${itemIdx}`;
+              const itemHideKey = `${customer.uid}_${itemIdx}`;
+              const visuallyDone = item.fulfilled && !hiddenCustomerItems[itemHideKey];
+              const itemJelly = Boolean(jellyPulses[`cust_${itemHideKey}`]);
+              const isStrictNext = itemIdx === nextStrictItemIdx && !visuallyDone;
+              const showOrderBadge = isBlogger || item.orderIndex !== undefined;
+              const seqNum = item.orderIndex ?? itemIdx + 1;
               const foodName = getFoodMeta(item.foodId)?.shortName ?? item.foodId;
 
               return (
                 <div
                   key={`${customer.uid}_${itemIdx}`}
                   ref={(el) => {
-                    if (el) customerItemRefs.current.set(itemKey, el);
-                    else customerItemRefs.current.delete(itemKey);
+                    if (el) customerItemRefs.current.set(itemPosKey, el);
+                    else customerItemRefs.current.delete(itemPosKey);
                   }}
-                  data-customer-item={itemKey}
+                  data-customer-item={itemPosKey}
                   data-food-id={item.foodId}
                   data-fulfilled={item.fulfilled ? 'true' : 'false'}
+                  data-strict-next={isStrictNext ? 'true' : 'false'}
                   title={foodName}
                   className={[
                     'nm-gb-order-slot',
-                    isCompactOrder ? 'nm-gb-order-slot--compact' : '',
+                    isMultiRowOrder
+                      ? 'nm-gb-order-slot--multi'
+                      : isCompactOrder
+                        ? 'nm-gb-order-slot--compact'
+                        : '',
                     visuallyDone ? 'nm-gb-order-slot--done' : '',
+                    isStrictNext ? 'nm-gb-order-slot--strict-next' : '',
                     itemJelly ? 'nm-gb-jelly' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                 >
+                  {showOrderBadge && (
+                    <span
+                      className={[
+                        'nm-gb-order-seq',
+                        visuallyDone
+                          ? 'nm-gb-order-seq--done'
+                          : customer.strictOrderBroken
+                            ? 'nm-gb-order-seq--broken'
+                            : isStrictNext
+                              ? 'nm-gb-order-seq--next'
+                              : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      aria-label={`第 ${seqNum} 顺位`}
+                    >
+                      {toCircledNumber(seqNum)}
+                    </span>
+                  )}
                   <FoodSticker
                     foodId={item.foodId}
-                    size={isCompactOrder ? 31 : 38}
+                    size={stickerSize}
                     compact
-                    style={{ opacity: visuallyDone ? 0.85 : 1 }}
+                    style={{ width: '96%', height: '96%', opacity: visuallyDone ? 0.85 : 1 }}
                   />
                   {visuallyDone && (
                     <span className="nm-gb-check-badge" aria-label="已上菜">
@@ -1983,7 +2678,12 @@ export function GameBoardView({
             </header>
 
             <div
-              className="nm-gb-customers"
+              className={[
+                'nm-gb-customers',
+                isTripleCustomers ? 'nm-gb-customers--triple' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               style={{
                 gridTemplateColumns: `repeat(${gameState.activeCustomers.length}, minmax(0, 1fr))`,
               }}
@@ -1998,12 +2698,25 @@ export function GameBoardView({
 
       {/* 中部区（50%）：多层压盖贴纸摊位盘面 */}
       <section className="nm-gb-mid" aria-label="摊位食材盘面">
-        <div ref={matRef} className="nm-gb-mat">
+        <div
+          ref={matRef}
+          className={[
+            'nm-gb-mat',
+            shufflingMat ? 'nm-gb-mat--shuffling' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
           <div
             ref={boardRef}
-            className="nm-gb-board-layer"
+            className={[
+              'nm-gb-board-layer',
+              shufflingMat ? 'nm-gb-board--shuffling' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             data-testid="game-board-area"
-            style={{ width: boardSide, height: boardSide }}
+            style={{ width: boardPxWidth, height: boardPxHeight }}
           >
             {boardTiles.map((tile) => {
               const isCovered = tile.coveredBy.length > 0;
@@ -2024,8 +2737,8 @@ export function GameBoardView({
                   data-covered={isCovered ? 'true' : 'false'}
                   className="nm-gb-tile-wrap"
                   style={{
-                    left: `${tile.x}%`,
-                    top: `${tile.y}%`,
+                    left: `${(tile.x / BOARD_LOGICAL_WIDTH) * 100}%`,
+                    top: `${(tile.y / BOARD_LOGICAL_HEIGHT) * 100}%`,
                     zIndex: tile.layer * 10 + (isUncoveredPop ? 5 : 0),
                   }}
                   onClick={isCovered ? (e) => handleTilePointerClick(tile, e) : undefined}
@@ -2053,6 +2766,23 @@ export function GameBoardView({
               );
             })}
           </div>
+
+          {/* 吆喝叫号轻选客提示条 */}
+          {selectingCallNext && (
+            <div className="nm-gb-callnext-banner" role="status" data-testid="callnext-select-banner">
+              <span>📣 点上方食客换走，或再点【叫号】自动换</span>
+              <button
+                type="button"
+                className="nm-gb-callnext-cancel"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setSelectingCallNext(false);
+                }}
+              >
+                取消
+              </button>
+            </div>
+          )}
 
           {/* W1 教学关极简首次操作气泡引导 */}
           {showTutorialBubble && (
@@ -2159,60 +2889,166 @@ export function GameBoardView({
           </div>
         </div>
 
-        {/* 免费夜市绝活工具栏 */}
-        <div className="nm-gb-toolbar" aria-label="夜市绝活工具栏">
-          <button
-            type="button"
-            className="nm-gb-tool-btn"
-            disabled={!canUndo}
-            data-testid="tool-undo-btn"
-            onClick={handleUndo}
-          >
-            <span className="nm-gb-tool-text">
-              <span className="nm-gb-tool-name">↩ 撤回一步</span>
-              <span className="nm-gb-tool-sub">哎呀拿错了</span>
-            </span>
-            <span
-              className={`nm-gb-tool-count ${gameState.toolsRemaining.undo === 0 ? 'nm-gb-tool-count--empty' : ''}`}
-            >
-              ×{gameState.toolsRemaining.undo}
-            </span>
-          </button>
+        {/* 免费夜市绝活工具栏（W1~W3 为双工具，W4~W10 切换为紧凑 4 格工具栏） */}
+        {hasQuadTools ? (
+          <>
+            <div className="nm-gb-toolbar nm-gb-toolbar--quad" aria-label="夜市绝活工具栏">
+              <button
+                type="button"
+                className="nm-gb-tool-btn"
+                disabled={!canUndo}
+                data-testid="tool-undo-btn"
+                onClick={handleUndo}
+              >
+                <span className="nm-gb-tool-top">
+                  <span className="nm-gb-tool-icon" aria-hidden="true">↩</span>
+                  <span
+                    className={`nm-gb-tool-count ${gameState.toolsRemaining.undo === 0 ? 'nm-gb-tool-count--empty' : ''}`}
+                  >
+                    ×{gameState.toolsRemaining.undo}
+                  </span>
+                </span>
+                <span className="nm-gb-tool-name">撤回一步</span>
+              </button>
 
-          <button
-            type="button"
-            className="nm-gb-tool-btn nm-gb-tool-btn--add"
-            disabled={!canAddTray}
-            data-testid="tool-add-tray-btn"
-            onClick={handleAddTray}
-          >
-            <span className="nm-gb-tool-text">
-              <span className="nm-gb-tool-name">＋ 临时加盘</span>
-              <span className="nm-gb-tool-sub">
-                {!hasLockedTray
-                  ? week === 1
-                    ? '教学全开'
-                    : '已开5格'
-                  : '解锁第5格'}
+              <button
+                type="button"
+                className="nm-gb-tool-btn nm-gb-tool-btn--add"
+                disabled={!canAddTray}
+                data-testid="tool-add-tray-btn"
+                onClick={handleAddTray}
+              >
+                <span className="nm-gb-tool-top">
+                  <span className="nm-gb-tool-icon" aria-hidden="true">＋</span>
+                  <span
+                    className={[
+                      'nm-gb-tool-count',
+                      hasLockedTray && gameState.toolsRemaining.addTray > 0
+                        ? 'nm-gb-tool-count--cyan'
+                        : 'nm-gb-tool-count--empty',
+                    ].join(' ')}
+                  >
+                    {!hasLockedTray ? '全开' : `×${gameState.toolsRemaining.addTray}`}
+                  </span>
+                </span>
+                <span className="nm-gb-tool-name">临时加盘</span>
+              </button>
+
+              <button
+                type="button"
+                className="nm-gb-tool-btn nm-gb-tool-btn--shuffle"
+                disabled={!canShuffle}
+                data-testid="tool-shuffle-btn"
+                onClick={handleShuffle}
+              >
+                <span className="nm-gb-tool-top">
+                  <span className="nm-gb-tool-icon" aria-hidden="true">🍳</span>
+                  <span
+                    className={[
+                      'nm-gb-tool-count',
+                      gameState.toolsRemaining.shuffle > 0
+                        ? 'nm-gb-tool-count--orange'
+                        : 'nm-gb-tool-count--empty',
+                    ].join(' ')}
+                  >
+                    ×{gameState.toolsRemaining.shuffle}
+                  </span>
+                </span>
+                <span className="nm-gb-tool-name">颠勺洗牌</span>
+              </button>
+
+              <button
+                type="button"
+                className={[
+                  'nm-gb-tool-btn nm-gb-tool-btn--callnext',
+                  selectingCallNext ? 'nm-gb-tool-btn--selecting' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                disabled={!canCallNext}
+                data-testid="tool-call-next-btn"
+                onClick={handleCallNextButtonClick}
+              >
+                <span className="nm-gb-tool-top">
+                  <span className="nm-gb-tool-icon" aria-hidden="true">📣</span>
+                  <span
+                    className={[
+                      'nm-gb-tool-count',
+                      gameState.toolsRemaining.callNext > 0
+                        ? 'nm-gb-tool-count--cyan'
+                        : 'nm-gb-tool-count--empty',
+                    ].join(' ')}
+                  >
+                    ×{gameState.toolsRemaining.callNext}
+                  </span>
+                </span>
+                <span className="nm-gb-tool-name">
+                  {selectingCallNext ? '再点自动换' : '吆喝叫号'}
+                </span>
+              </button>
+            </div>
+            <div
+              className="nm-gb-bonus-strip"
+              title={`结算时每保留 1 次免费工具 +${UNUSED_TOOL_BONUS} 口碑`}
+            >
+              <span>🧰 每省 1 次免费工具，收摊额外 +{UNUSED_TOOL_BONUS} 口碑</span>
+            </div>
+          </>
+        ) : (
+          <div className="nm-gb-toolbar" aria-label="夜市绝活工具栏">
+            <button
+              type="button"
+              className="nm-gb-tool-btn"
+              disabled={!canUndo}
+              data-testid="tool-undo-btn"
+              onClick={handleUndo}
+            >
+              <span className="nm-gb-tool-text">
+                <span className="nm-gb-tool-name">↩ 撤回一步</span>
+                <span className="nm-gb-tool-sub">哎呀拿错了</span>
               </span>
-            </span>
-            <span
-              className={[
-                'nm-gb-tool-count',
-                hasLockedTray && gameState.toolsRemaining.addTray > 0
-                  ? 'nm-gb-tool-count--cyan'
-                  : 'nm-gb-tool-count--empty',
-              ].join(' ')}
-            >
-              {!hasLockedTray ? '全开' : `×${gameState.toolsRemaining.addTray}`}
-            </span>
-          </button>
+              <span
+                className={`nm-gb-tool-count ${gameState.toolsRemaining.undo === 0 ? 'nm-gb-tool-count--empty' : ''}`}
+              >
+                ×{gameState.toolsRemaining.undo}
+              </span>
+            </button>
 
-          <div className="nm-gb-bonus-chip" title={`结算时每保留 1 次免费工具 +${UNUSED_TOOL_BONUS} 口碑`}>
-            省1次
-            <br />+{UNUSED_TOOL_BONUS}分
+            <button
+              type="button"
+              className="nm-gb-tool-btn nm-gb-tool-btn--add"
+              disabled={!canAddTray}
+              data-testid="tool-add-tray-btn"
+              onClick={handleAddTray}
+            >
+              <span className="nm-gb-tool-text">
+                <span className="nm-gb-tool-name">＋ 临时加盘</span>
+                <span className="nm-gb-tool-sub">
+                  {!hasLockedTray
+                    ? week === 1
+                      ? '教学全开'
+                      : '已开5格'
+                    : '解锁第5格'}
+                </span>
+              </span>
+              <span
+                className={[
+                  'nm-gb-tool-count',
+                  hasLockedTray && gameState.toolsRemaining.addTray > 0
+                    ? 'nm-gb-tool-count--cyan'
+                    : 'nm-gb-tool-count--empty',
+                ].join(' ')}
+              >
+                {!hasLockedTray ? '全开' : `×${gameState.toolsRemaining.addTray}`}
+              </span>
+            </button>
+
+            <div className="nm-gb-bonus-chip" title={`结算时每保留 1 次免费工具 +${UNUSED_TOOL_BONUS} 口碑`}>
+              省1次
+              <br />+{UNUSED_TOOL_BONUS}分
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* 飞菜与连锁解套动效层 */}

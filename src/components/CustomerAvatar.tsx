@@ -1,6 +1,8 @@
 import { useId, type CSSProperties } from 'react';
 import {
+  BLOGGER_AVATAR_IMAGE,
   DELIVERY_AVATAR_IMAGE,
+  FOODIE_AVATAR_IMAGE,
   NORMAL_AVATAR_IMAGES,
 } from '../assets/foods/stallsAndAvatars';
 import type { CustomerMood, CustomerType } from '../types/game';
@@ -116,9 +118,9 @@ function FallbackMoodFace({ mood, mustache = false }: { mood: CustomerMood; must
 }
 
 /**
- * 搞怪可爱的夜宵食客与「赶时间外卖小哥」头像组件。
- * - 第一阶段 4 款普通食客 + 外卖小哥采用 gflow-cli 手绘高精 WebP 肖像，配合动态表情状态环、情绪角标与动效；
- * - 第二阶段 3 位特殊食客（大胃王/美食博主/微醺大哥）提供精致矢量占位。
+ * 搞怪可爱的夜宵食客与特殊彩蛋食客头像组件。
+ * - 4 款普通食客 + 外卖小哥 + 深夜大胃王 + 探店美食博主均采用 gflow-cli 手绘高精 WebP 肖像，配合动态表情状态环、情绪角标与动效；
+ * - 微醺拼单大哥（W14 解锁）保留精致矢量占位。
  */
 export function CustomerAvatar({
   type,
@@ -138,7 +140,11 @@ export function CustomerAvatar({
       ? NORMAL_AVATAR_IMAGES[resolveNormalIndex(avatarId)]
       : type === 'delivery'
         ? DELIVERY_AVATAR_IMAGE
-        : undefined;
+        : type === 'foodie'
+          ? FOODIE_AVATAR_IMAGE
+          : type === 'blogger'
+            ? BLOGGER_AVATAR_IMAGE
+            : undefined;
 
   const ringColor =
     mood === 'urgent'
@@ -147,7 +153,11 @@ export function CustomerAvatar({
         ? '#5CE69A'
         : type === 'delivery'
           ? '#FFD026'
-          : '#FFF8EB';
+          : type === 'foodie'
+            ? '#FF8A3D'
+            : type === 'blogger'
+              ? '#FF76A4'
+              : '#FFF8EB';
 
   const moodClass =
     mood === 'urgent' ? 'nm-avatar-urgent' : mood === 'happy' ? 'nm-avatar-happy' : '';
@@ -271,6 +281,25 @@ export function CustomerAvatar({
           <g transform="translate(82, 18)">
             <circle r="11.5" fill="#FFD026" stroke={INK} strokeWidth="2.2" />
             <path d="M1.2 -6.2 L-4.2 1 L0.6 1 L-1.6 6.8 L4.8 -1 L0 -1 Z" fill="#D9362B" />
+          </g>
+        )}
+
+        {/* 深夜大胃王专属右上饭碗/星火角标 */}
+        {type === 'foodie' && (
+          <g transform="translate(82, 18)">
+            <circle r="11.5" fill="#FF8A3D" stroke={INK} strokeWidth="2.2" />
+            <path d="M-5.5 -0.5 H5.5 C5.2 3.8 2.8 5.5 0 5.5 C-2.8 5.5 -5.2 3.8 -5.5 -0.5 Z" fill="#FFF8EB" stroke={INK} strokeWidth="1.3" />
+            <path d="M-2 -5 L-1 -2 M2 -5 L1 -2" stroke="#FFF8EB" strokeWidth="1.5" strokeLinecap="round" />
+          </g>
+        )}
+
+        {/* 探店美食博主专属右上相机打卡角标 */}
+        {type === 'blogger' && (
+          <g transform="translate(82, 18)">
+            <circle r="11.5" fill="#FF76A4" stroke={INK} strokeWidth="2.2" />
+            <rect x="-5.8" y="-3.4" width="11.6" height="8" rx="2" fill="#FFF8EB" stroke={INK} strokeWidth="1.2" />
+            <path d="M-2.6 -3.4 L-1.5 -5.4 H1.5 L2.6 -3.4 Z" fill="#FFF8EB" stroke={INK} strokeWidth="1.1" />
+            <circle cx="0" cy="0.6" r="2.3" fill="#FF5E7E" stroke={INK} strokeWidth="1" />
           </g>
         )}
 

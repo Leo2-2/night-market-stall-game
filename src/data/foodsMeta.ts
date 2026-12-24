@@ -30,6 +30,33 @@ export const PHASE1_FOOD_IDS: readonly Phase1FoodId[] = [
   'bingfen',
 ] as const;
 
+/** 第二阶段上半程（W4~W10）新实装的 7 道菜 ID 类型 */
+export type Phase2Half1FoodId =
+  | 'tiebanyouyu'
+  | 'langyatudou'
+  | 'kaoshenghao'
+  | 'roujiamo'
+  | 'kaodianfenchang'
+  | 'guandongzhu'
+  | 'suanmeitang';
+
+/** 第二阶段上半程（W4~W10）新实装的 7 道菜 ID 列表（按 W4→W10 解锁顺序） */
+export const PHASE2_HALF1_FOOD_IDS: readonly Phase2Half1FoodId[] = [
+  'tiebanyouyu',
+  'langyatudou',
+  'kaoshenghao',
+  'roujiamo',
+  'kaodianfenchang',
+  'guandongzhu',
+  'suanmeitang',
+] as const;
+
+/** 当前已实装的全部 17 道菜 ID 列表 */
+export const IMPLEMENTED_FOOD_IDS: readonly FoodId[] = [
+  ...PHASE1_FOOD_IDS,
+  ...PHASE2_HALF1_FOOD_IDS,
+];
+
 /** 第二阶段规划扩展的剩余 14 道菜 ID 列表（共 24 道，对应 GDD 6.3） */
 export const PLANNED_PHASE2_FOOD_IDS: readonly PlannedFoodId[] = [
   'tiebanyouyu',
@@ -198,19 +225,128 @@ export const PHASE1_FOODS_META: Record<Phase1FoodId, FoodMeta> = {
   },
 };
 
+/** 第二阶段上半程（W4~W10）7 道新菜元数据（严格非空索引） */
+export const PHASE2_HALF1_FOODS_META: Record<Phase2Half1FoodId, FoodMeta> = {
+  tiebanyouyu: {
+    id: 'tiebanyouyu',
+    name: '铁板鱿鱼',
+    shortName: '铁板鱿鱼',
+    category: 'bbq',
+    flavorTag: '脆弹酱爆',
+    primaryColor: '#E86F68',
+    accentColor: '#FFF0D6',
+    silhouetteHint: '斜穿两根竹签的大片展开鱿鱼须，刷亮酱汁撒芝麻',
+    unlockWeek: 4,
+    phase: 2,
+    implemented: true,
+    caption: '铁板一压滋滋冒白烟，鱿鱼须卷着甜辣酱香到十米外！',
+  },
+  langyatudou: {
+    id: 'langyatudou',
+    name: '狼牙土豆',
+    shortName: '狼牙土豆',
+    category: 'fried',
+    flavorTag: '外糯里香',
+    primaryColor: '#E5A93C',
+    accentColor: '#C83E2B',
+    silhouetteHint: '波浪锯齿条金黄土豆块盛在红底浅纸盒里，撒折耳根碎',
+    unlockWeek: 5,
+    phase: 2,
+    implemented: true,
+    caption: '锯齿沟里裹满辣椒面和糖醋汁，端着纸碗边走边炫停不下来。',
+  },
+  kaoshenghao: {
+    id: 'kaoshenghao',
+    name: '烤生蚝',
+    shortName: '烤生蚝',
+    category: 'dish',
+    flavorTag: '蒜蓉爆汁',
+    primaryColor: '#8D99AE',
+    accentColor: '#F4C95D',
+    silhouetteHint: '不规则灰褐扇贝壳托起饱满乳白蚝肉与金黄蒜蓉粉丝',
+    unlockWeek: 6,
+    phase: 2,
+    implemented: true,
+    caption: '炭火烤得原汤咕嘟冒泡，一勺金银蒜蓉倒下去直接封神！',
+  },
+  roujiamo: {
+    id: 'roujiamo',
+    name: '肉夹馍',
+    shortName: '肉夹馍',
+    category: 'staple',
+    flavorTag: '酥脆卤香',
+    primaryColor: '#D99B52',
+    accentColor: '#7A3B1E',
+    silhouetteHint: '虎背铁圈酥脆白吉馍横切开口，塞满肥瘦相间腊汁碎肉',
+    unlockWeek: 7,
+    phase: 2,
+    implemented: true,
+    caption: '刚出炉的千层饼咔嚓掉渣，浇一勺老卤汤汁香迷糊了！',
+  },
+  kaodianfenchang: {
+    id: 'kaodianfenchang',
+    name: '烤淀粉肠',
+    shortName: '淀粉肠',
+    category: 'bbq',
+    flavorTag: '开花焦脆',
+    primaryColor: '#E0483E',
+    accentColor: '#F7B538',
+    silhouetteHint: '单根斜插竹签的红亮炸裂开花火腿肠，表面洒金黄辣椒面',
+    unlockWeek: 8,
+    phase: 2,
+    implemented: true,
+    caption: '表皮炸成脆壳绽放成小花，撒上干碟孜然就是夜市顶流！',
+  },
+  guandongzhu: {
+    id: 'guandongzhu',
+    name: '关东煮',
+    shortName: '关东煮',
+    category: 'dish',
+    flavorTag: '热汤鲜暖',
+    primaryColor: '#C47F45',
+    accentColor: '#7CC674',
+    silhouetteHint: '暖褐手捧汤杯内露出竹签鱼丸、白萝卜块与海带结',
+    unlockWeek: 9,
+    phase: 2,
+    implemented: true,
+    caption: '夜风一吹就想捧一杯热汤，甜辣酱配白萝卜暖到心窝里。',
+  },
+  suanmeitang: {
+    id: 'suanmeitang',
+    name: '冰镇酸梅汤',
+    shortName: '酸梅汤',
+    category: 'drink',
+    flavorTag: '酸甜解辣',
+    primaryColor: '#7A2853',
+    accentColor: '#A7E8F2',
+    silhouetteHint: '透明胖肚冰饮杯盛深紫红梅汤，顶漂冰块、山楂片与桂花',
+    unlockWeek: 10,
+    phase: 2,
+    implemented: true,
+    caption: '乌梅山楂慢火熬出琥珀紫，嗦一口冰镇酸梅汤立马继续撸串！',
+  },
+};
+
 /**
- * 全量美食元数据字典（第一阶段已填充 10 道，第二阶段直接在此补齐剩余 14 道即可无缝扩容）
+ * 全量美食元数据字典（已合并第一阶段 10 道 + 第二阶段上半程 7 道，共 17 道）
  */
 export const FOODS_META: Partial<Record<FoodId, FoodMeta>> = {
   ...PHASE1_FOODS_META,
+  ...PHASE2_HALF1_FOODS_META,
 };
 
-/** 第一阶段 10 道菜有序数组（供图鉴、预览页等遍历使用） */
+/** 第一阶段 10 道菜有序数组（向后兼容旧引用） */
 export const PHASE1_FOODS_LIST: FoodMeta[] = PHASE1_FOOD_IDS.map(
   (id) => PHASE1_FOODS_META[id]
 );
 
-/** 安全查询美食元数据（未实装的第二阶段 ID 返回 undefined） */
+/** 当前已实装的全部 17 道菜有序数组（W1→W10 图鉴、预览页等统一使用） */
+export const IMPLEMENTED_FOODS_LIST: FoodMeta[] = [
+  ...PHASE1_FOOD_IDS.map((id) => PHASE1_FOODS_META[id]),
+  ...PHASE2_HALF1_FOOD_IDS.map((id) => PHASE2_HALF1_FOODS_META[id]),
+];
+
+/** 安全查询美食元数据（未实装的规划 ID 返回 undefined） */
 export function getFoodMeta(foodId: FoodId): FoodMeta | undefined {
   return FOODS_META[foodId];
 }
@@ -220,7 +356,15 @@ export function isPhase1FoodId(foodId: FoodId): foodId is Phase1FoodId {
   return Object.prototype.hasOwnProperty.call(PHASE1_FOODS_META, foodId);
 }
 
+/** 判断某道菜是否已在当前版本实装可用（17 道） */
+export function isImplementedFoodId(foodId: FoodId): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(FOODS_META, foodId) &&
+    Boolean(FOODS_META[foodId]?.implemented)
+  );
+}
+
 /** 查询指定周数新解锁的已实装美食 */
 export function getFoodsUnlockedAtWeek(week: number): FoodMeta[] {
-  return PHASE1_FOODS_LIST.filter((food) => food.unlockWeek === week);
+  return IMPLEMENTED_FOODS_LIST.filter((food) => food.unlockWeek === week);
 }

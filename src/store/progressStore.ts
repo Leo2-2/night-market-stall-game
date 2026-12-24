@@ -408,13 +408,14 @@ export function getWeekRecord(progress: PlayerProgress, week: number): WeekRecor
 }
 
 /** 计算当前最推荐出摊的周数（首个未通关周；若全通则返回最后一个开放周） */
-export function getRecommendedWeek(progress: PlayerProgress, maxImplementedWeek = 3): number {
-  for (let week = 1; week <= maxImplementedWeek; week += 1) {
+export function getRecommendedWeek(progress: PlayerProgress, maxImplementedWeek = 10): number {
+  const safeMax = Math.max(1, Math.min(20, Math.floor(maxImplementedWeek)));
+  for (let week = 1; week <= safeMax; week += 1) {
     if (!progress.weekRecords[week]?.cleared) {
       return week;
     }
   }
-  return maxImplementedWeek;
+  return safeMax;
 }
 
 /** 计算当前累计总售出份数 */

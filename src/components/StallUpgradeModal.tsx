@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { soundEngine } from '../audio/soundEngine';
-import { getNextStallConfig, getStallConfig } from '../data/stallLevels';
+import { STALL_LEVELS, getNextStallConfig, getStallConfig } from '../data/stallLevels';
 import type { StallLevel } from '../types/game';
 import { StallBackdrop } from './StallBackdrop';
 
@@ -49,11 +49,38 @@ const CONFETTI_PIECES: readonly ConfettiPiece[] = [
   { id: 15, left: '46%', color: '#5CE69A', delay: '0.52s', duration: '2.75s', drift: '12px', width: 6, height: 12, rotation: 14 },
 ] as const;
 
+const UPGRADE_STAGE_COPY: Record<
+  StallLevel,
+  { subtitle: string; headline: string }
+> = {
+  1: { subtitle: '初出茅庐', headline: '摊位焕新升级！' },
+  2: { subtitle: '串灯点亮 · 烟火初聚', headline: '小摊升级 · 串灯闪耀！' },
+  3: { subtitle: '铁皮餐车 · 滋啦飘香', headline: '摊位进阶 · 移动餐车开张！' },
+  4: { subtitle: '霓虹招牌 · 排号爆单', headline: '人气飙升 · 霓虹档口亮相！' },
+  5: { subtitle: '巅峰满级 · 夜市食神', headline: '满级封神 · 网红大排档！' },
+};
+
+interface FireworkBurst {
+  id: number;
+  left: string;
+  top: string;
+  color: string;
+  delay: string;
+  size: number;
+}
+
+const LV5_FIREWORKS: readonly FireworkBurst[] = [
+  { id: 0, left: '14%', top: '16%', color: '#FFD54F', delay: '0s', size: 64 },
+  { id: 1, left: '84%', top: '18%', color: '#FF5E7E', delay: '0.45s', size: 58 },
+  { id: 2, left: '22%', top: '78%', color: '#4DD0E1', delay: '0.9s', size: 52 },
+  { id: 3, left: '82%', top: '76%', color: '#5CE69A', delay: '1.25s', size: 60 },
+] as const;
+
 const UPGRADE_STYLES = `
 .nm-upgrade-overlay {
   position: fixed;
   inset: 0;
-  z-index: 65;
+  z-index: 1030;
   background: rgba(6, 9, 20, 0.84);
   backdrop-filter: blur(7px);
   display: flex;
@@ -95,12 +122,36 @@ const UPGRADE_STYLES = `
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.25);
 }
 
+@keyframes nm-firework-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.18) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.25) rotate(24deg);
+    opacity: 0;
+  }
+}
+
+.nm-upgrade-firework {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: nm-firework-burst 1.9s ease-out infinite;
+}
+
 .nm-upgrade-card {
   position: relative;
   z-index: 2;
   width: 100%;
   max-width: 404px;
-  max-height: min(92dvh, 720px);
+  max-height: min(92dvh, 740px);
   overflow-y: auto;
   border-radius: 24px;
   padding: 20px 15px 16px;
@@ -114,6 +165,18 @@ const UPGRADE_STYLES = `
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+.nm-upgrade-card--max {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 213, 79, 0.34), transparent 54%),
+    radial-gradient(circle at 85% 24%, rgba(255, 94, 126, 0.2), transparent 46%),
+    linear-gradient(180deg, #31264f 0%, #171830 100%);
+  border-color: rgba(255, 224, 130, 0.9);
+  box-shadow:
+    0 0 54px rgba(255, 183, 77, 0.42),
+    0 0 24px rgba(255, 94, 126, 0.26),
+    0 24px 64px rgba(0, 0, 0, 0.75);
 }
 
 .nm-upgrade-header {
@@ -152,6 +215,49 @@ const UPGRADE_STYLES = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.nm-upgrade-jump-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff8eb;
+  background: linear-gradient(135deg, #ff5e7e, #ff8a3d);
+  box-shadow: 0 2px 8px rgba(255, 94, 126, 0.4);
+}
+
+.nm-upgrade-honor-banner {
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(255, 213, 79, 0.22), rgba(255, 94, 126, 0.22));
+  border: 1.5px solid rgba(255, 224, 130, 0.65);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nm-upgrade-honor-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe57f;
+  letter-spacing: 0.5px;
+}
+
+.nm-upgrade-honor-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffe6ed;
+}
+
+.nm-upgrade-skipped-note {
+  margin: 0;
+  font-size: 11px;
+  color: #ffe082;
+  font-weight: 700;
 }
 
 .nm-upgrade-compare {
@@ -345,6 +451,13 @@ export function StallUpgradeModal({
   const oldCfg = getStallConfig(previousLevel);
   const newCfg = getStallConfig(newLevel);
   const nextCfg = getNextStallConfig(newLevel);
+  const isMaxLevel = newLevel >= 5;
+  const levelJump = Math.max(1, newLevel - previousLevel);
+  const stageCopy = UPGRADE_STAGE_COPY[newLevel];
+  const intermediateStages =
+    levelJump >= 2
+      ? STALL_LEVELS.filter((s) => s.level > previousLevel && s.level < newLevel)
+      : [];
 
   return (
     <div
@@ -356,8 +469,35 @@ export function StallUpgradeModal({
     >
       <style>{UPGRADE_STYLES}</style>
 
-      {/* 彩带庆典层 */}
+      {/* 彩带与 Lv.5 烟花庆典层 */}
       <div className="nm-upgrade-confetti-layer" aria-hidden="true">
+        {isMaxLevel &&
+          LV5_FIREWORKS.map((fw) => (
+            <svg
+              key={fw.id}
+              viewBox="0 0 64 64"
+              className="nm-upgrade-firework"
+              style={{
+                left: fw.left,
+                top: fw.top,
+                width: fw.size,
+                height: fw.size,
+                animationDelay: fw.delay,
+              }}
+            >
+              <g stroke={fw.color} strokeWidth="2.8" strokeLinecap="round">
+                <line x1="32" y1="6" x2="32" y2="18" />
+                <line x1="32" y1="46" x2="32" y2="58" />
+                <line x1="6" y1="32" x2="18" y2="32" />
+                <line x1="46" y1="32" x2="58" y2="32" />
+                <line x1="14" y1="14" x2="22" y2="22" />
+                <line x1="42" y1="42" x2="50" y2="50" />
+                <line x1="50" y1="14" x2="42" y2="22" />
+                <line x1="22" y1="42" x2="14" y2="50" />
+              </g>
+              <circle cx="32" cy="32" r="4" fill="#fff8eb" />
+            </svg>
+          ))}
         {CONFETTI_PIECES.map((piece) => (
           <span
             key={piece.id}
@@ -376,18 +516,43 @@ export function StallUpgradeModal({
         ))}
       </div>
 
-      <div className="nm-upgrade-card nm-anim-pop-in">
+      <div
+        className={[
+          'nm-upgrade-card nm-anim-pop-in',
+          isMaxLevel ? 'nm-upgrade-card--max' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <div className="nm-upgrade-header">
-          <span className="nm-upgrade-kicker">累计 {totalStars} ★ 达成</span>
+          <span className="nm-upgrade-kicker">
+            累计 {totalStars} ★ 达成 · {stageCopy.subtitle}
+          </span>
           <h2 id="nm-upgrade-title" className="nm-upgrade-title">
-            摊位焕新升级！
+            {stageCopy.headline}
           </h2>
           <div className="nm-upgrade-lv-pill">
             <span>Lv.{oldCfg.level}</span>
             <span aria-hidden="true">→</span>
             <span>Lv.{newCfg.level}</span>
+            {levelJump >= 2 && (
+              <span className="nm-upgrade-jump-tag" data-testid="stall-upgrade-jump-badge">
+                连升 {levelJump} 阶！
+              </span>
+            )}
           </div>
         </div>
+
+        {isMaxLevel && (
+          <div className="nm-upgrade-honor-banner" data-testid="stall-upgrade-max-honor">
+            <span className="nm-upgrade-honor-title">
+              🎆 最高荣誉 · 全城爆火网红大排档
+            </span>
+            <span className="nm-upgrade-honor-sub">
+              「夜市食神」金字招牌点亮，烟花齐放迎八方食客！
+            </span>
+          </div>
+        )}
 
         {/* 新旧摊位蜕变对比 */}
         <div className="nm-upgrade-compare">
@@ -425,10 +590,15 @@ export function StallUpgradeModal({
         <div className="nm-upgrade-desc-box">
           <h3 className="nm-upgrade-new-name">{newCfg.name}</h3>
           <p className="nm-upgrade-desc-text">{newCfg.atmosphereDesc}</p>
+          {intermediateStages.length > 0 && (
+            <p className="nm-upgrade-skipped-note">
+              同步跨级解锁：{intermediateStages.map((s) => `Lv.${s.level} ${s.shortName}`).join('、')}
+            </p>
+          )}
           <p className="nm-upgrade-next-hint">
             {nextCfg
               ? `下一站：累计 ${nextCfg.requiredStars} ★ 解锁「${nextCfg.name}」`
-              : '🎉 已解锁最高阶「全城爆火网红大排档」！'}
+              : '🎉 已登上「全城爆火网红大排档」巅峰，夜宵街最强招牌非你莫属！'}
           </p>
         </div>
 

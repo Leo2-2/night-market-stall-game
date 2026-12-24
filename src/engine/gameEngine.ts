@@ -10,7 +10,13 @@ import type {
   TraySlot,
   UndoSnapshot,
 } from '../types/game';
-import { recomputeCoveredBy } from './occlusion';
+import {
+  BOARD_LOGICAL_HEIGHT,
+  BOARD_LOGICAL_WIDTH,
+  computeTransitiveCoverCounts,
+  doSameLayerTilesOverlap,
+  recomputeCoveredBy,
+} from './occlusion';
 import {
   BASE_SERVE_SCORE,
   SPECIAL_CUSTOMER_BONUS,
@@ -230,6 +236,7 @@ export function findTargetCustomerForFood(
     isTimedDelivery: boolean;
     remainingTimerMs: number;
     remainingItems: number;
+    nonBreakingMatch: boolean;
     matchesStrictNext: boolean;
   })[] = [];
 
@@ -248,6 +255,10 @@ export function findTargetCustomerForFood(
       Boolean(customer.orderedStrict && !customer.strictOrderBroken) &&
       firstUnfulfilled >= 0 &&
       customer.items[firstUnfulfilled].foodId === foodId;
+    const nonBreakingMatch =
+      !customer.orderedStrict ||
+      Boolean(customer.strictOrderBroken) ||
+      matchesStrictNext;
 
     candidates.push({
       slotIndex,
@@ -256,6 +267,7 @@ export function findTargetCustomerForFood(
       isTimedDelivery: timed,
       remainingTimerMs,
       remainingItems: getUnfulfilledCount(customer),
+      nonBreakingMatch,
       matchesStrictNext,
     });
   }
@@ -271,6 +283,9 @@ export function findTargetCustomerForFood(
     }
     if (a.remainingItems !== b.remainingItems) {
       return a.remainingItems - b.remainingItems;
+    }
+    if (a.nonBreakingMatch !== b.nonBreakingMatch) {
+      return a.nonBreakingMatch ? -1 : 1;
     }
     if (a.matchesStrictNext !== b.matchesStrictNext) {
       return a.matchesStrictNext ? -1 : 1;
@@ -404,6 +419,12 @@ export function canUseTool(state: GameState, tool: ToolType): boolean {
   if (state.toolsRemaining[tool] <= 0) return false;
   if (tool === 'undo') return state.undoStack.length > 0;
   if (tool === 'addTray') return state.traySlots.some((s) => s.locked);
+  if (tool === 'shuffle') {
+    return state.tiles.filter((t) => t.status === 'board').length >= 2;
+  }
+  if (tool === 'callNext') {
+    return state.queueCustomers.length > 0;
+  }
   return true;
 }
 
@@ -537,18 +558,29 @@ function runChainRescue(
     let matchedTileIdx = -1;
     let matchedCustomer: CustomerMatch | null = null;
 
-    // 按从左到右盘位检查是否有能直接交付在场食客的暂存食材
-    for (const slot of traySlots) {
-      if (slot.tileUid === null) continue;
-      const tileIdx = tiles.findIndex((t) => t.uid === slot.tileUid);
-      if (tileIdx < 0) continue;
-      const tile = tiles[tileIdx];
-      const target = findTargetCustomerForFood(
-        activeCustomers,
-        tile.foodId,
-        elapsedMs
-      );
-      if (target) {
+    // 两段优先级扫描空盘：
+    // 第一遍优先匹配「非破序交付」的空盘槽位（普通客/大胃王/外卖小哥/已破序博主，或未破序博主的下一道顺序菜）
+    // 仅当不存在任何非破序匹配时，才从左到右回退匹配剩余可交付槽位
+    for (let pass = 0; pass < 2 && !matchedTraySlot; pass += 1) {
+      for (const slot of traySlots) {
+        if (slot.tileUid === null) continue;
+        const tileIdx = tiles.findIndex((t) => t.uid === slot.tileUid);
+        if (tileIdx < 0) continue;
+        const tile = tiles[tileIdx];
+        const target = findTargetCustomerForFood(
+          activeCustomers,
+          tile.foodId,
+          elapsedMs
+        );
+        if (!target) continue;
+
+        const isNonBreaking =
+          !target.customer.orderedStrict ||
+          Boolean(target.customer.strictOrderBroken) ||
+          getFirstUnfulfilledIndex(target.customer) === target.itemIndex;
+
+        if (pass === 0 && !isNonBreaking) continue;
+
         matchedTraySlot = slot;
         matchedTileIdx = tileIdx;
         matchedCustomer = target;
@@ -592,12 +624,14 @@ function runChainRescue(
     servedCountsByFood[tile.foodId] = (servedCountsByFood[tile.foodId] ?? 0) + 1;
 
     const updatedCustomer = cloneOrder(customer);
+    let brokeOrder = false;
     if (
       updatedCustomer.orderedStrict &&
       !updatedCustomer.strictOrderBroken &&
       getFirstUnfulfilledIndex(updatedCustomer) !== matchedCustomer.itemIndex
     ) {
       updatedCustomer.strictOrderBroken = true;
+      brokeOrder = true;
     }
     updatedCustomer.items[matchedCustomer.itemIndex].fulfilled = true;
     activeCustomers[matchedCustomer.slotIndex] = updatedCustomer;
@@ -616,6 +650,13 @@ function runChainRescue(
       fromBoard: false,
       fromTrayIndex,
     });
+    if (brokeOrder) {
+      events.push({
+        type: 'blogger_order_broken',
+        customerUid: updatedCustomer.uid,
+        slotIndex: matchedCustomer.slotIndex,
+      });
+    }
 
     // 若本次连锁上菜凑齐整单，立即结账换客并继续下一轮空盘扫描（二次/多次连换客）
     if (getUnfulfilledCount(updatedCustomer) === 0) {
@@ -720,12 +761,14 @@ function handleClickTile(
       (servedCountsByFood[clickedTile.foodId] ?? 0) + 1;
 
     const targetCustomer = activeCustomers[match.slotIndex]!;
+    let brokeOrder = false;
     if (
       targetCustomer.orderedStrict &&
       !targetCustomer.strictOrderBroken &&
       getFirstUnfulfilledIndex(targetCustomer) !== match.itemIndex
     ) {
       targetCustomer.strictOrderBroken = true;
+      brokeOrder = true;
     }
     targetCustomer.items[match.itemIndex].fulfilled = true;
 
@@ -742,6 +785,13 @@ function handleClickTile(
       chainStep: 0,
       fromBoard: true,
     });
+    if (brokeOrder) {
+      events.push({
+        type: 'blogger_order_broken',
+        customerUid: targetCustomer.uid,
+        slotIndex: match.slotIndex,
+      });
+    }
 
     // 实时解除压盖并通知新亮灯的下层食材
     const uncovered = recomputeCoveredBy(tiles);
@@ -876,7 +926,497 @@ function handleClickTile(
   };
 }
 
-/** 处理使用免费夜市工具（undo / addTray 已完整实装，shuffle / callNext 预留扩展点） */
+/** 确定性伪随机数生成器（供颠勺洗牌使用，禁止 Math.random） */
+function createDeterministicRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function computeShuffleSeed(
+  state: GameState,
+  boardTiles: readonly FoodTile[]
+): number {
+  let h =
+    (state.config.seed ^
+      (Math.floor(state.elapsedMs) * 31) ^
+      (state.completedCustomerCount * 131) ^
+      (state.toolsRemaining.shuffle * 997) ^
+      (boardTiles.length * 17)) >>>
+    0;
+  for (const tile of boardTiles) {
+    for (let i = 0; i < tile.uid.length; i += 1) {
+      h = (Math.imul(h, 31) + tile.uid.charCodeAt(i)) >>> 0;
+    }
+    for (let i = 0; i < tile.foodId.length; i += 1) {
+      h = (Math.imul(h, 37) + tile.foodId.charCodeAt(i)) >>> 0;
+    }
+  }
+  return h;
+}
+
+/** 颠勺洗牌（shuffle）内置确定性实现 */
+function handleShuffleTool(state: GameState): GameState {
+  if (!canUseTool(state, 'shuffle')) {
+    return state;
+  }
+
+  const snapshot = createUndoSnapshot(state);
+  const tiles = state.tiles.map(cloneTile);
+  const boardIndices: number[] = [];
+  for (let i = 0; i < tiles.length; i += 1) {
+    if (tiles[i].status === 'board') {
+      boardIndices.push(i);
+    }
+  }
+  if (boardIndices.length < 2) {
+    return state;
+  }
+
+  const boardTilesBefore = boardIndices.map((idx) => tiles[idx]);
+  const rng = createDeterministicRng(computeShuffleSeed(state, boardTilesBefore));
+
+  const minX = 11;
+  const maxX = BOARD_LOGICAL_WIDTH - 11;
+  const minY = 11;
+  const maxY = BOARD_LOGICAL_HEIGHT - 11;
+
+  // 按层跟踪当前盘面位置，确保微扰后同层严格不重叠
+  const layerTilesMap = new Map<number, { uid: string; x: number; y: number }[]>();
+  for (const idx of boardIndices) {
+    const t = tiles[idx];
+    const list = layerTilesMap.get(t.layer) ?? [];
+    list.push({ uid: t.uid, x: t.x, y: t.y });
+    layerTilesMap.set(t.layer, list);
+  }
+
+  for (const idx of boardIndices) {
+    const tile = tiles[idx];
+    const dx = (rng() * 2 - 1) * 3.4;
+    const dy = (rng() * 2 - 1) * 2.6;
+    const candX = Math.round(Math.max(minX, Math.min(maxX, tile.x + dx)) * 10) / 10;
+    const candY = Math.round(Math.max(minY, Math.min(maxY, tile.y + dy)) * 10) / 10;
+    const candRot = Math.round((rng() * 60 - 30) * 10) / 10;
+
+    const sameLayer = layerTilesMap.get(tile.layer) ?? [];
+    const collides = sameLayer.some(
+      (other) =>
+        other.uid !== tile.uid &&
+        doSameLayerTilesOverlap(other, { x: candX, y: candY })
+    );
+
+    if (!collides) {
+      tile.x = candX;
+      tile.y = candY;
+      const entry = sameLayer.find((o) => o.uid === tile.uid);
+      if (entry) {
+        entry.x = candX;
+        entry.y = candY;
+      }
+    }
+    tile.rotation = candRot;
+  }
+
+  // 基于微扰后位置重算遮挡深度，按由浅入深排序盘面槽位
+  const perturbedBoard = recomputeCoveredBy(tiles);
+  const coverCounts = computeTransitiveCoverCounts(perturbedBoard.tiles);
+
+  const sortedSlotIndices = [...boardIndices].sort((a, b) => {
+    const ta = perturbedBoard.tiles[a];
+    const tb = perturbedBoard.tiles[b];
+    const topA = ta.coveredBy.length === 0 ? 0 : 1;
+    const topB = tb.coveredBy.length === 0 ? 0 : 1;
+    if (topA !== topB) return topA - topB;
+    const depthA = coverCounts.get(ta.uid) ?? 0;
+    const depthB = coverCounts.get(tb.uid) ?? 0;
+    if (depthA !== depthB) return depthA - depthB;
+    if (ta.coveredBy.length !== tb.coveredBy.length) {
+      return ta.coveredBy.length - tb.coveredBy.length;
+    }
+    if (tb.layer !== ta.layer) return tb.layer - ta.layer;
+    return a - b;
+  });
+
+  // 统计盘面当前 foodId 多重集（严格保持不变）
+  const availableFoodCounts = new Map<FoodId, number>();
+  for (const t of boardTilesBefore) {
+    availableFoodCounts.set(t.foodId, (availableFoodCounts.get(t.foodId) ?? 0) + 1);
+  }
+
+  // 按急需优先级收集当前在场食客所需菜品
+  const urgentDemandQueue: FoodId[] = [];
+  const prioritizedCustomers = state.activeCustomers
+    .filter((c): c is CustomerOrder => c !== null)
+    .map((c) => {
+      const timed = isActiveTimedDelivery(c);
+      const remMs = timed
+        ? (getDeliveryRemainingMs(c, state.elapsedMs) ?? Number.POSITIVE_INFINITY)
+        : Number.POSITIVE_INFINITY;
+      return {
+        customer: c,
+        timed,
+        remMs,
+        remaining: getUnfulfilledCount(c),
+      };
+    })
+    .sort((a, b) => {
+      if (a.timed !== b.timed) return a.timed ? -1 : 1;
+      if (a.timed && b.timed && a.remMs !== b.remMs) return a.remMs - b.remMs;
+      return a.remaining - b.remaining;
+    });
+
+  for (const entry of prioritizedCustomers) {
+    const c = entry.customer;
+    if (c.orderedStrict && !c.strictOrderBroken) {
+      const nextIdx = getFirstUnfulfilledIndex(c);
+      if (nextIdx >= 0) {
+        urgentDemandQueue.push(c.items[nextIdx].foodId);
+      }
+    } else {
+      for (const item of c.items) {
+        if (!item.fulfilled) {
+          urgentDemandQueue.push(item.foodId);
+        }
+      }
+    }
+  }
+
+  const urgentFoods: FoodId[] = [];
+  for (const foodId of urgentDemandQueue) {
+    const left = availableFoodCounts.get(foodId) ?? 0;
+    if (left > 0) {
+      urgentFoods.push(foodId);
+      availableFoodCounts.set(foodId, left - 1);
+    }
+  }
+
+  // 其余食材做确定性洗牌
+  const restFoods: FoodId[] = [];
+  const sortedRemainingEntries = [...availableFoodCounts.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0])
+  );
+  for (const [foodId, cnt] of sortedRemainingEntries) {
+    for (let k = 0; k < cnt; k += 1) {
+      restFoods.push(foodId);
+    }
+  }
+  for (let i = restFoods.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = restFoods[i];
+    restFoods[i] = restFoods[j];
+    restFoods[j] = tmp;
+  }
+
+  // 若全部可用空盘已满且仍有急需菜，urgentFoods[0] 已保证位于最浅且 coveredBy.length===0 的槽位
+  const assignedFoods = [...urgentFoods, ...restFoods];
+  for (let k = 0; k < sortedSlotIndices.length; k += 1) {
+    const tileIdx = sortedSlotIndices[k];
+    tiles[tileIdx].foodId = assignedFoods[k];
+  }
+
+  const { tiles: finalTiles } = recomputeCoveredBy(tiles);
+  const movedTileUids: string[] = [];
+  for (const idx of boardIndices) {
+    const prev = state.tiles[idx];
+    const next = finalTiles[idx];
+    if (
+      prev.x !== next.x ||
+      prev.y !== next.y ||
+      prev.rotation !== next.rotation ||
+      prev.foodId !== next.foodId
+    ) {
+      movedTileUids.push(next.uid);
+    }
+  }
+
+  return {
+    ...state,
+    tiles: finalTiles,
+    toolsRemaining: {
+      ...state.toolsRemaining,
+      shuffle: state.toolsRemaining.shuffle - 1,
+    },
+    undoStack: [...state.undoStack, snapshot],
+    lastEvents: [
+      { type: 'tiles_shuffled', movedTileUids },
+      { type: 'tool_used', tool: 'shuffle' },
+    ],
+  };
+}
+
+/** 模拟计算排队候选食客能立刻消化当前底部空盘的食材数 */
+function countTrayDigestForCustomer(
+  customer: CustomerOrder,
+  trayFoodCounts: ReadonlyMap<FoodId, number>
+): { nonBreaking: number; total: number } {
+  const counts = new Map(trayFoodCounts);
+  let nonBreaking = 0;
+  let total = 0;
+
+  if (customer.orderedStrict && !customer.strictOrderBroken) {
+    const startIdx = getFirstUnfulfilledIndex(customer);
+    if (startIdx >= 0) {
+      let idx = startIdx;
+      while (idx < customer.items.length) {
+        const item = customer.items[idx];
+        if (!item.fulfilled) {
+          const avail = counts.get(item.foodId) ?? 0;
+          if (avail > 0) {
+            counts.set(item.foodId, avail - 1);
+            nonBreaking += 1;
+            total += 1;
+          } else {
+            break;
+          }
+        }
+        idx += 1;
+      }
+      for (let rest = idx; rest < customer.items.length; rest += 1) {
+        const item = customer.items[rest];
+        if (!item.fulfilled) {
+          const avail = counts.get(item.foodId) ?? 0;
+          if (avail > 0) {
+            counts.set(item.foodId, avail - 1);
+            total += 1;
+          }
+        }
+      }
+    }
+    return { nonBreaking, total };
+  }
+
+  for (const item of customer.items) {
+    if (item.fulfilled) continue;
+    const avail = counts.get(item.foodId) ?? 0;
+    if (avail > 0) {
+      counts.set(item.foodId, avail - 1);
+      nonBreaking += 1;
+      total += 1;
+    }
+  }
+  return { nonBreaking, total };
+}
+
+/** 吆喝叫号（callNext）内置实现 */
+function handleCallNextTool(
+  state: GameState,
+  targetCustomerUid?: string
+): GameState {
+  if (!canUseTool(state, 'callNext')) {
+    return state;
+  }
+
+  const expiryCheck = expireTimedCustomers(state.activeCustomers, state.elapsedMs);
+  const baseActiveCustomers = expiryCheck.activeCustomers;
+
+  let slotIndex = -1;
+  if (targetCustomerUid !== undefined) {
+    slotIndex = baseActiveCustomers.findIndex(
+      (c) => c !== null && c.uid === targetCustomerUid
+    );
+    if (slotIndex < 0) {
+      return state;
+    }
+  } else {
+    const uncoveredBoard = state.tiles.filter(
+      (t) => t.status === 'board' && t.coveredBy.length === 0
+    );
+    const candidates: {
+      slotIndex: number;
+      fulfilledCount: number;
+      uncoveredMatchCount: number;
+    }[] = [];
+
+    for (let i = 0; i < baseActiveCustomers.length; i += 1) {
+      const cust = baseActiveCustomers[i];
+      if (!cust) continue;
+      const fulfilledCount = cust.items.filter((item) => item.fulfilled).length;
+      let uncoveredMatchCount = 0;
+      for (const tile of uncoveredBoard) {
+        if (findMatchingItemIndex(cust, tile.foodId) >= 0) {
+          uncoveredMatchCount += 1;
+        }
+      }
+      candidates.push({
+        slotIndex: i,
+        fulfilledCount,
+        uncoveredMatchCount,
+      });
+    }
+
+    if (candidates.length === 0) {
+      return state;
+    }
+
+    candidates.sort(
+      (a, b) =>
+        a.fulfilledCount - b.fulfilledCount ||
+        a.uncoveredMatchCount - b.uncoveredMatchCount ||
+        a.slotIndex - b.slotIndex
+    );
+    slotIndex = candidates[0].slotIndex;
+  }
+
+  const snapshot = createUndoSnapshot({
+    ...state,
+    activeCustomers: baseActiveCustomers,
+  });
+
+  const tiles = state.tiles.map(cloneTile);
+  const traySlots = state.traySlots.map(cloneTraySlot);
+  const activeCustomers = baseActiveCustomers.map((c) => (c ? cloneOrder(c) : null));
+  const queueCustomers = state.queueCustomers.map(cloneOrder);
+  const scoreDetails = cloneScoreDetails(state.scoreDetails);
+  const servedCountsByFood: Partial<Record<FoodId, number>> = {
+    ...state.servedCountsByFood,
+  };
+
+  // 统计底部空盘中的食物多重集，选取能消化最多空盘食材的排队食客
+  const trayFoodCounts = new Map<FoodId, number>();
+  for (const slot of traySlots) {
+    if (slot.tileUid === null) continue;
+    const tile = tiles.find((t) => t.uid === slot.tileUid);
+    if (tile) {
+      trayFoodCounts.set(tile.foodId, (trayFoodCounts.get(tile.foodId) ?? 0) + 1);
+    }
+  }
+
+  let bestQueueIdx = 0;
+  let bestNonBreaking = -1;
+  let bestTotal = -1;
+  for (let i = 0; i < queueCustomers.length; i += 1) {
+    const digest = countTrayDigestForCustomer(queueCustomers[i], trayFoodCounts);
+    if (
+      digest.nonBreaking > bestNonBreaking ||
+      (digest.nonBreaking === bestNonBreaking && digest.total > bestTotal)
+    ) {
+      bestNonBreaking = digest.nonBreaking;
+      bestTotal = digest.total;
+      bestQueueIdx = i;
+    }
+  }
+
+  const [pickedIn] = queueCustomers.splice(bestQueueIdx, 1);
+  const swappedIn: CustomerOrder = {
+    ...cloneOrder(pickedIn),
+    enteredAtMs: state.elapsedMs,
+  };
+
+  const prevOut = activeCustomers[slotIndex]!;
+  const swappedOut: CustomerOrder = {
+    ...cloneOrder(prevOut),
+    enteredAtMs: 0,
+    ...(prevOut.type === 'delivery' ? { bonusExpired: true } : {}),
+  };
+  queueCustomers.push(swappedOut);
+  activeCustomers[slotIndex] = swappedIn;
+
+  const events: GameEvent[] = [
+    ...expiryCheck.events,
+    {
+      type: 'customer_called_next',
+      swappedOutCustomerUid: swappedOut.uid,
+      swappedInCustomerUid: swappedIn.uid,
+      slotIndex,
+    },
+    {
+      type: 'tool_used',
+      tool: 'callNext',
+      swappedCustomerUid: swappedOut.uid,
+    },
+    {
+      type: 'customer_entered',
+      customerUid: swappedIn.uid,
+      customerType: swappedIn.type,
+      slotIndex,
+    },
+  ];
+
+  const chainResult = runChainRescue(
+    tiles,
+    traySlots,
+    activeCustomers,
+    queueCustomers,
+    state.elapsedMs,
+    state.combo,
+    scoreDetails,
+    servedCountsByFood,
+    events,
+    swappedIn.uid
+  );
+
+  const combo = chainResult.combo;
+  const maxCombo = Math.max(state.maxCombo, chainResult.maxComboDelta);
+  const turnChainCount = chainResult.totalChainRescues;
+  const maxChainCount = Math.max(state.maxChainCount, turnChainCount);
+  const completedCustomerCount =
+    state.completedCustomerCount + chainResult.completedDelta;
+  const score = state.score + chainResult.scoreDelta;
+
+  const nextToolsRemaining = {
+    ...state.toolsRemaining,
+    callNext: state.toolsRemaining.callNext - 1,
+  };
+
+  let status: GameState['status'] = 'playing';
+  let finalScore: GameState['finalScore'] = undefined;
+
+  if (completedCustomerCount >= state.totalCustomerCount) {
+    status = 'won';
+    finalScore = finalizeScoreBreakdown(
+      scoreDetails,
+      nextToolsRemaining,
+      state.benchmarkScore,
+      state.config.starThresholds
+    );
+    events.push({
+      type: 'game_won',
+      score: finalScore,
+    });
+  } else {
+    const allUnlockedTraysFull = traySlots
+      .filter((s) => !s.locked)
+      .every((s) => s.tileUid !== null);
+
+    if (
+      allUnlockedTraysFull &&
+      !hasAnyPlayableMatch(tiles, traySlots, activeCustomers, state.elapsedMs)
+    ) {
+      status = 'failed';
+      events.push({
+        type: 'game_failed',
+        reason: 'tray_full',
+      });
+    }
+  }
+
+  return {
+    ...state,
+    status,
+    tiles,
+    traySlots,
+    activeCustomers,
+    queueCustomers,
+    completedCustomerCount,
+    toolsRemaining: nextToolsRemaining,
+    combo,
+    maxCombo,
+    chainCount: turnChainCount,
+    maxChainCount,
+    score,
+    scoreDetails,
+    servedCountsByFood,
+    undoStack: [...state.undoStack, snapshot],
+    lastEvents: events,
+    finalScore,
+  };
+}
+
+/** 处理使用免费夜市工具（undo / addTray / shuffle / callNext 已全部实装，并保留扩展钩子） */
 function handleUseTool(
   state: GameState,
   tool: ToolType,
@@ -949,15 +1489,16 @@ function handleUseTool(
     };
   }
 
-  // 第二阶段工具扩展点：若未挂载对应 handler，则安全 no-op 且不消耗次数
   if (tool === 'shuffle') {
-    return extensions?.shuffle ? extensions.shuffle(state) : state;
+    return extensions?.shuffle
+      ? extensions.shuffle(state)
+      : handleShuffleTool(state);
   }
 
   if (tool === 'callNext') {
     return extensions?.callNext
       ? extensions.callNext(state, targetCustomerUid)
-      : state;
+      : handleCallNextTool(state, targetCustomerUid);
   }
 
   return state;

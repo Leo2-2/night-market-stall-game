@@ -29,6 +29,10 @@ export interface SoundEngine {
   playShuffle(): void;
   /** 吆喝叫号预留音效（清亮双音叮咚） */
   playCallNext(): void;
+  /** 深夜大胃王完单豪爽音效 */
+  playFoodieComplete(): void;
+  /** 探店美食博主完美顺序打卡音效 */
+  playBloggerPerfect(): void;
   /** 外卖小哥倒计时超时转普通客柔和提示音 */
   playTimerExpired(): void;
   /** 过关收摊收银“叮铃”+欢呼和弦 */
@@ -306,29 +310,97 @@ class WebAudioSoundEngine implements SoundEngine {
     this.playTone(ctx, { freq: 523.25, endFreq: 392.0, type: 'sine', gain: 0.08, duration: 0.12, delay: 0.05 });
   }
 
-  /** 颠勺洗牌：模拟锅铲翻炒沙沙短音 */
+  /** 颠勺洗牌：清脆铁锅颠勺翻炒沙沙声 + 锅铲金属轻响 */
   playShuffle(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    [0, 0.11, 0.22].forEach((delay, idx) => {
+    // 1. 三连锅气颠勺沙沙翻炒声（由低到高扫频过滤噪点）
+    [
+      { delay: 0, freq: 1450, gain: 0.14, duration: 0.085 },
+      { delay: 0.095, freq: 1920, gain: 0.16, duration: 0.09 },
+      { delay: 0.195, freq: 2350, gain: 0.13, duration: 0.095 },
+    ].forEach((burst) => {
       this.playNoise(ctx, {
         filterType: 'bandpass',
-        freq: 1700 + idx * 380,
-        q: 1.8,
-        gain: 0.14,
-        duration: 0.09,
-        delay,
+        freq: burst.freq,
+        q: 1.9,
+        gain: burst.gain,
+        duration: burst.duration,
+        delay: burst.delay,
       });
     });
-    this.playTone(ctx, { freq: 523.25, endFreq: 783.99, type: 'triangle', gain: 0.09, duration: 0.16, delay: 0.25 });
+    // 2. 锅铲轻磕铁锅边缘的清脆金属泛音
+    this.playTone(ctx, { freq: 1380, endFreq: 1310, type: 'triangle', gain: 0.09, attack: 0.002, duration: 0.11, delay: 0.06 });
+    this.playTone(ctx, { freq: 2620, endFreq: 2480, type: 'sine', gain: 0.055, attack: 0.002, duration: 0.09, delay: 0.065 });
+    // 3. 落锅收尾上扬音
+    this.playTone(ctx, { freq: 523.25, endFreq: 783.99, type: 'triangle', gain: 0.1, attack: 0.004, duration: 0.16, delay: 0.23 });
   }
 
-  /** 吆喝叫号：清亮双音叮咚提醒铃 */
+  /** 吆喝叫号：清亮铜铃双响 */
   playCallNext(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playTone(ctx, { freq: 880, type: 'sine', gain: 0.14, duration: 0.22 });
-    this.playTone(ctx, { freq: 1174.66, type: 'sine', gain: 0.14, duration: 0.34, delay: 0.11 });
+    // 第一声清亮铜铃“叮”
+    this.playTone(ctx, { freq: 987.77, type: 'sine', gain: 0.14, attack: 0.002, duration: 0.22 });
+    this.playTone(ctx, { freq: 1975.53, type: 'sine', gain: 0.055, attack: 0.002, duration: 0.14 });
+    this.playNoise(ctx, { filterType: 'highpass', freq: 3800, q: 1.2, gain: 0.04, duration: 0.014 });
+    // 第二声上扬回响“咚~”
+    this.playTone(ctx, { freq: 1318.51, type: 'sine', gain: 0.15, attack: 0.002, duration: 0.34, delay: 0.11 });
+    this.playTone(ctx, { freq: 2637.02, type: 'sine', gain: 0.06, attack: 0.002, duration: 0.2, delay: 0.112 });
+  }
+
+  /** 深夜大胃王完单：豪爽温暖低音 + 大满贯欢快和弦 */
+  playFoodieComplete(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // 1. 满足鼓掌/落桌温暖低音锤击
+    this.playTone(ctx, { freq: 196.0, endFreq: 130.81, type: 'triangle', gain: 0.2, attack: 0.004, duration: 0.22 });
+    this.playTone(ctx, { freq: 261.63, type: 'sine', gain: 0.12, attack: 0.005, duration: 0.24, delay: 0.02 });
+    // 2. 豪爽大满贯四连上行和弦（C5-E5-G5-C6）
+    const slamChord = [523.25, 659.25, 783.99, 1046.5];
+    slamChord.forEach((f, i) => {
+      this.playTone(ctx, {
+        freq: f,
+        type: i === slamChord.length - 1 ? 'sine' : 'triangle',
+        gain: i === slamChord.length - 1 ? 0.14 : 0.11,
+        attack: 0.004,
+        duration: i === slamChord.length - 1 ? 0.42 : 0.2,
+        delay: 0.06 + i * 0.048,
+      });
+    });
+    // 3. 饱满五度叠音尾韵
+    this.playTone(ctx, { freq: 1567.98, type: 'sine', gain: 0.06, attack: 0.005, duration: 0.36, delay: 0.22 });
+  }
+
+  /** 探店美食博主完美顺序打卡：快门轻响 + 晶莹五声上升琶音 */
+  playBloggerPerfect(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // 1. 咔嚓清脆拍照快门双机械声
+    this.playNoise(ctx, { filterType: 'highpass', freq: 2800, q: 1.8, gain: 0.13, duration: 0.02 });
+    this.playNoise(ctx, { filterType: 'bandpass', freq: 4200, q: 2.2, gain: 0.1, duration: 0.018, delay: 0.038 });
+    // 2. 晶莹五声音阶上升琶音（E5-G5-A5-C6-E6）
+    const sparkle = [659.25, 783.99, 880.0, 1046.5, 1318.51];
+    sparkle.forEach((f, i) => {
+      this.playTone(ctx, {
+        freq: f,
+        type: 'sine',
+        gain: i === sparkle.length - 1 ? 0.13 : 0.1,
+        attack: 0.003,
+        duration: i === sparkle.length - 1 ? 0.42 : 0.18,
+        delay: 0.075 + i * 0.052,
+      });
+      if (i >= 2) {
+        this.playTone(ctx, {
+          freq: f * 2,
+          type: 'sine',
+          gain: 0.038,
+          attack: 0.003,
+          duration: 0.14,
+          delay: 0.08 + i * 0.052,
+        });
+      }
+    });
   }
 
   /** 外卖小哥超时转普通客：温和不刺耳双音提醒 */

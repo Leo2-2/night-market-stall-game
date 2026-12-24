@@ -41,6 +41,14 @@ const BACKDROP_STYLES = `
   0%, 100% { opacity: 0.48; transform: scale(0.97); }
   50% { opacity: 0.96; transform: scale(1.04); }
 }
+@keyframes nm-neon-breathe {
+  0%, 100% { opacity: 0.35; transform: scale(0.95); }
+  50% { opacity: 0.85; transform: scale(1.06); }
+}
+@keyframes nm-firework-spark {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  45% { opacity: 0.95; transform: scale(1.18); }
+}
 .nm-sb-bulb-halo {
   transform-box: fill-box;
   transform-origin: center;
@@ -60,6 +68,10 @@ const BACKDROP_STYLES = `
 .nm-sb-breeze-1 { animation: nm-breeze-dot 5.8s ease-in-out infinite; }
 .nm-sb-breeze-2 { animation: nm-breeze-dot 6.8s ease-in-out 2.1s infinite; }
 .nm-sb-celebrate-ring { animation: nm-celebrate-pulse 1.8s ease-in-out infinite; }
+.nm-sb-neon-a { transform-box: fill-box; transform-origin: center; animation: nm-neon-breathe 2.9s ease-in-out infinite; }
+.nm-sb-neon-b { transform-box: fill-box; transform-origin: center; animation: nm-neon-breathe 3.3s ease-in-out 1.1s infinite; }
+.nm-sb-spark-a { transform-box: fill-box; transform-origin: center; animation: nm-firework-spark 2.4s ease-in-out infinite; }
+.nm-sb-spark-b { transform-box: fill-box; transform-origin: center; animation: nm-firework-spark 2.8s ease-in-out 0.8s infinite; }
 @media (prefers-reduced-motion: reduce) {
   .nm-sb-bulb-halo,
   .nm-sb-bulb-halo-alt,
@@ -71,7 +83,11 @@ const BACKDROP_STYLES = `
   .nm-sb-steam-3,
   .nm-sb-breeze-1,
   .nm-sb-breeze-2,
-  .nm-sb-celebrate-ring { animation: none; }
+  .nm-sb-celebrate-ring,
+  .nm-sb-neon-a,
+  .nm-sb-neon-b,
+  .nm-sb-spark-a,
+  .nm-sb-spark-b { animation: none; }
 }
 `;
 
@@ -86,8 +102,8 @@ function ensureBackdropStyles() {
   document.head.appendChild(tag);
 }
 
-/** Lv.1 & Lv.2 手绘背景之上的微动态暖光/蒸汽/晚风粒子层（让插画活起来） */
-function LiveAtmosphereOverlay({ level }: { level: 1 | 2 }) {
+/** Lv.1~Lv.5 手绘背景之上的微动态暖光/蒸汽/霓虹/烟花氛围粒子层（让插画活起来） */
+function LiveAtmosphereOverlay({ level }: { level: StallLevel }) {
   return (
     <svg
       viewBox="0 0 420 220"
@@ -107,6 +123,16 @@ function LiveAtmosphereOverlay({ level }: { level: 1 | 2 }) {
           <stop offset="0%" stopColor="#FFE17D" stopOpacity="0.62" />
           <stop offset="50%" stopColor="#FFB74D" stopOpacity="0.2" />
           <stop offset="100%" stopColor="#FFB74D" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="nm-live-cyan-neon" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#4DD0E1" stopOpacity="0.52" />
+          <stop offset="60%" stopColor="#4DD0E1" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#4DD0E1" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="nm-live-pink-neon" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FF5E7E" stopOpacity="0.5" />
+          <stop offset="60%" stopColor="#FF5E7E" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#FF5E7E" stopOpacity="0" />
         </radialGradient>
       </defs>
 
@@ -144,6 +170,73 @@ function LiveAtmosphereOverlay({ level }: { level: 1 | 2 }) {
           </g>
           <circle className="nm-sb-breeze-1" cx="88" cy="118" r="2" fill="#FFE599" />
           <circle className="nm-sb-breeze-2" cx="322" cy="112" r="2" fill="#4DD0E1" />
+        </g>
+      )}
+
+      {level === 3 && (
+        <g>
+          {/* 餐车暖灯串与亮窗光晕 */}
+          <circle className="nm-sb-bulb-halo" cx="218" cy="122" r="60" fill="url(#nm-live-warm-glow)" opacity="0.55" />
+          <circle className="nm-sb-bulb-halo-alt" cx="164" cy="112" r="22" fill="url(#nm-live-warm-glow)" />
+          <circle className="nm-sb-bulb-halo" cx="304" cy="114" r="22" fill="url(#nm-live-warm-glow)" />
+          {/* 铁板滋啦白烟脉冲 */}
+          <g fill="none" stroke="#FFF8EA" strokeWidth="3" strokeLinecap="round" opacity="0.62">
+            <path className="nm-sb-steam-1" d="M268 142 Q260 128 270 116" />
+            <path className="nm-sb-steam-2" d="M282 144 Q290 130 280 118" />
+            <path className="nm-sb-steam-3" d="M275 136 Q268 122 277 108" strokeWidth="2.2" />
+          </g>
+          <circle className="nm-sb-star-1" cx="84" cy="24" r="1.7" fill="#FFF3C4" />
+          <circle className="nm-sb-star-2" cx="332" cy="28" r="1.6" fill="#DCE8FF" />
+          <circle className="nm-sb-breeze-1" cx="98" cy="134" r="2" fill="#FFD57A" />
+          <circle className="nm-sb-breeze-2" cx="348" cy="128" r="2" fill="#80DEEA" />
+        </g>
+      )}
+
+      {level === 4 && (
+        <g>
+          {/* 霓虹青粉双色呼吸光晕 */}
+          <circle className="nm-sb-neon-a" cx="132" cy="78" r="34" fill="url(#nm-live-cyan-neon)" />
+          <circle className="nm-sb-neon-b" cx="292" cy="76" r="36" fill="url(#nm-live-pink-neon)" />
+          <circle className="nm-sb-bulb-halo" cx="212" cy="82" r="30" fill="url(#nm-live-warm-glow)" opacity="0.65" />
+          <circle className="nm-sb-bulb-halo-alt" cx="68" cy="34" r="22" fill="url(#nm-live-warm-glow)" />
+          {/* 烧烤架与展示柜热气 */}
+          <g fill="none" stroke="#FFF6E5" strokeWidth="2.8" strokeLinecap="round" opacity="0.58">
+            <path className="nm-sb-steam-1" d="M138 148 Q130 134 140 120" />
+            <path className="nm-sb-steam-2" d="M158 150 Q166 136 156 122" />
+            <path className="nm-sb-steam-3" d="M174 148 Q168 135 176 124" strokeWidth="2.2" />
+          </g>
+          <circle className="nm-sb-star-1" cx="214" cy="22" r="1.8" fill="#FFE699" />
+          <circle className="nm-sb-star-2" cx="364" cy="30" r="1.6" fill="#FF8DA6" />
+          <circle className="nm-sb-breeze-1" cx="84" cy="116" r="2" fill="#4DD0E1" />
+          <circle className="nm-sb-breeze-2" cx="348" cy="118" r="2" fill="#FF5E7E" />
+        </g>
+      )}
+
+      {level === 5 && (
+        <g>
+          {/* 庆典烟花星火闪烁（左右夜空角落） */}
+          <g className="nm-sb-spark-a">
+            <circle cx="52" cy="38" r="28" fill="url(#nm-live-warm-glow)" opacity="0.55" />
+            <circle cx="48" cy="34" r="2.2" fill="#FFE082" />
+            <circle cx="64" cy="46" r="1.8" fill="#FF8A80" />
+            <circle cx="38" cy="50" r="1.6" fill="#FFF3C4" />
+          </g>
+          <g className="nm-sb-spark-b">
+            <circle cx="372" cy="36" r="30" fill="url(#nm-live-pink-neon)" opacity="0.52" />
+            <circle cx="368" cy="32" r="2.2" fill="#FF9EBB" />
+            <circle cx="384" cy="44" r="1.8" fill="#FFE082" />
+            <circle cx="354" cy="48" r="1.6" fill="#FFF3C4" />
+          </g>
+          {/* 牌楼灯笼暖光与全场烟火升腾 */}
+          <circle className="nm-sb-bulb-halo" cx="210" cy="108" r="68" fill="url(#nm-live-warm-glow)" opacity="0.48" />
+          <g fill="none" stroke="#FFF6E5" strokeWidth="2.8" strokeLinecap="round" opacity="0.56">
+            <path className="nm-sb-steam-1" d="M74 156 Q66 142 76 128" />
+            <path className="nm-sb-steam-2" d="M352 156 Q360 142 350 128" />
+            <path className="nm-sb-steam-3" d="M112 152 Q105 140 114 128" strokeWidth="2.2" />
+          </g>
+          <circle className="nm-sb-star-1" cx="152" cy="24" r="1.7" fill="#FFF4C2" />
+          <circle className="nm-sb-star-2" cx="268" cy="22" r="1.7" fill="#FFD54F" />
+          <circle className="nm-sb-star-3" cx="210" cy="16" r="1.5" fill="#E4ECFF" />
         </g>
       )}
     </svg>
@@ -241,9 +334,11 @@ function UpgradedPlaceholderScene({ level }: { level: 3 | 4 | 5 }) {
 
 /**
  * 夜市摊位背景场景组件。
- * - Lv.1：街边小三轮推车（gflow-cli 手绘插画 + 灯泡呼吸暖光、炭炉蒸汽、晚风萤点）
- * - Lv.2：折叠桌串灯小吃摊（gflow-cli 手绘插画 + 串灯呼吸脉冲、条纹遮阳棚、蓝桌红凳）
- * - Lv.3~Lv.5：美观降级占位（第二阶段平滑替换为完整精细场景）
+ * - Lv.1：街边小三轮推车（手绘插画 + 灯泡呼吸暖光、炭炉蒸汽、晚风萤点）
+ * - Lv.2：折叠桌串灯小吃摊（手绘插画 + 串灯呼吸脉冲、条纹遮阳棚、蓝桌红凳）
+ * - Lv.3：复古铁皮移动餐车（手绘插画 + 车窗暖光、铁板滋啦白烟脉冲）
+ * - Lv.4：霓虹招牌人气档口（手绘插画 + 霓虹青粉双色呼吸光晕、烧烤热气）
+ * - Lv.5：全城爆火网红大排档（手绘插画 + 庆典烟花星火闪烁、牌楼暖光与全场烟火）
  */
 export function StallBackdrop({
   level,
@@ -276,7 +371,7 @@ export function StallBackdrop({
       className={className}
       style={mergedStyle}
     >
-      {/* Lv.1 / Lv.2 精绘手绘插画背景 + 轻量动态氛围光影 */}
+      {/* Lv.1 ~ Lv.5 精绘手绘插画背景 + 轻量动态氛围光影 */}
       {backdropImgUrl ? (
         <>
           <img
@@ -296,7 +391,7 @@ export function StallBackdrop({
               userSelect: 'none',
             }}
           />
-          {(level === 1 || level === 2) && <LiveAtmosphereOverlay level={level} />}
+          <LiveAtmosphereOverlay level={level} />
         </>
       ) : (
         <UpgradedPlaceholderScene level={level as 3 | 4 | 5} />
@@ -331,28 +426,6 @@ export function StallBackdrop({
           zIndex: 1,
         }}
       />
-
-      {/* Lv.3~5 占位提示小徽标 */}
-      {!cfg.visualImplemented && mode !== 'game' && (
-        <span
-          style={{
-            position: 'absolute',
-            right: 8,
-            top: 8,
-            zIndex: 3,
-            fontSize: 10,
-            fontWeight: 700,
-            padding: '2px 7px',
-            borderRadius: 999,
-            background: 'rgba(18, 22, 40, 0.78)',
-            border: `1px solid ${cfg.themeColor}88`,
-            color: cfg.themeColor,
-            pointerEvents: 'none',
-          }}
-        >
-          Lv.{level} 预告 · 二期精绘
-        </span>
-      )}
 
       {/* 前景内容插槽 */}
       <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }}>

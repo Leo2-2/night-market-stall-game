@@ -202,10 +202,255 @@
 
 ---
 
-## 第二阶段（扩容至完整 20 周成品）：等第一阶段试玩调优满意后再开
+## 第二阶段上半程（W4~W10 扩容：接下来的 7 关 + Lv.3~5 完整摊位 + 全部 4 工具）
 
-第一阶段跑通并试玩满意后，只需再开 **3 个增量并行对话 + 1 个小合龙**，零重构直接扩成完整版：
-1. **第二阶段 · 对话 A（关卡与机制扩容）**：补齐 `W4~W20` 关卡配置（食材递进至 110、层数至 11、W4 起 3 客并行且 3 样点单为主）、补齐剩余 2 个免费工具（颠勺洗牌、吆喝叫号）与 3 类特殊食客逻辑（大胃王、探店美食博主顺序吃法、微醺拼单大哥），全量 20 关求解器验算通过。
-2. **第二阶段 · 对话 B（美术扩容）**：补画剩余 **14 道** 夜市小吃 SVG 贴纸、**Lv.3~Lv.5** 摊位场景（复古铁皮餐车、霓虹招牌档口、网红大排档烟花）、剩余 3 类特殊食客头像、补齐颠勺/吆喝音效与可选 Lo-Fi 背景节拍。
-3. **第二阶段 · 对话 C（社交与收尾）**：补齐 24 道完整图鉴文案、营业战报一键截屏分享卡片 `ShareCardModal.tsx`、第 4~20 周选关解锁与静态托管部署配置。
-4. **第二阶段 · 联调验收**：全 20 周联调测试 + 生产打包发布链接。
+> **阶段目标与范围锁定（对齐 `GDD.md` 与当前最新代码基座）**：
+> - **当前代码基座（务必告知所有新对话，防止按旧版改造）**：
+>   - W1~W3 现已扩容并精调为 `30 / 40 / 47` 食材（`3 / 4 / 5` 层），使用 **`100×68` 紧致横矩形等比坐标系 + `TILE_VISUAL_SIZE = 20` + 16×16 真实贴纸轮廓旋转压盖判定（`src/engine/foodMasks.ts` + `src/engine/occlusion.ts`）+ Best-Candidate 有机杂乱散堆算法**。
+>   - 美术资产已全面采用 **`gflow image` 手绘 WebP 路线**（256×256 透明底纯白粗描边贴纸、手绘摊位场景、透明底半身立绘 + 圆形头像），非旧版 SVG。
+>   - Windows PowerShell 5.1 命令行请统一使用 `npx.cmd` / `npm.cmd`。
+> - **新增 7 关（W4 ~ W10，满 30 星刚好解锁全部 Lv.1~Lv.5 五阶摊位！）**：
+>   - **W4**：`52` 食材 / `5` 层 / 11 种菜 / **3 客并行 + 3 样点单为主** / 解锁免费工具 **「颠勺洗牌（shuffle）」×1** / 新菜 `tiebanyouyu` 铁板鱿鱼。
+>   - **W5**：`57` 食材 / `6` 层 / 12 种菜 / 3 客并行 / 外卖小哥×2 / 新菜 `langyatudou` 狼牙土豆。
+>   - **W6**：`62` 食材 / `6` 层 / 13 种菜 / 3 客并行 / 引入 **「深夜大胃王（foodie）」×1**（4~5 样大餐 `+180`）+ 外卖小哥×1 / 新菜 `kaoshenghao` 烤生蚝。
+>   - **W7**：`66` 食材 / `7` 层 / 14 种菜 / 3 客并行 / 解锁免费工具 **「吆喝叫号（callNext）」×1** + 大胃王×1 + 外卖小哥×2 / 新菜 `roujiamo` 肉夹馍。
+>   - **W8**：`70` 食材 / `7` 层 / 15 种菜 / 3 客并行 / 大胃王×2 + 外卖小哥×1 / 新菜 `kaodianfenchang` 烤淀粉肠。
+>   - **W9**：`75` 食材 / `8` 层 / 16 种菜 / 3 客并行 / 大胃王×2 + 外卖小哥×2 / 新菜 `guandongzhu` 关东煮。
+>   - **W10**：`80` 食材 / `8` 层 / 17 种菜 / 3 客并行 / 引入 **「探店美食博主（blogger）」×2**（`①→②→③` 顺序吃法 `+200`）+ 大胃王×1 + 外卖小哥×2 / 新菜 `suanmeitang` 冰镇酸梅汤。
+> - **执行顺序（零文件冲突）**：
+>   ```
+>   [W4~W10 对话 0：数据基座 + 7道新菜Meta + 新事件/音效签名]（先完成）
+>          │
+>          ├──► [W4~W10 对话 1：颠勺/叫号/大胃王/博主引擎 + W4~W10关卡与求解器]  ┐
+>          ├──► [W4~W10 对话 2：7道新菜WebP+16x16掩码 + Lv.3~5摊位 + 2位新立绘 + 音效] ├── 3个新对话可同时开跑
+>          └──► [W4~W10 对话 3：W1~W10选关视觉优化 + 17道图鉴 + Lv.3~5升级庆典]   ┘
+>          │
+>          ▼
+>   [W4~W10 对话 4：3客并排舞台 + 4工具动效 + 博主①②③槽位 + 全10关实机联调]（等 1/2/3 完成后开）
+>   ```
+
+---
+
+### W4~W10 · 对话 0（前置基座）：数据契约 + 7 道新菜元数据 + 新事件与音效占位签名
+
+**独占文件**：`src/types/game.ts`、`src/data/foodsMeta.ts`、`src/data/stallLevels.ts`、`src/audio/soundEngine.ts`（仅追加新方法占位签名，具体合成由对话 2 实现）。
+
+**可直接复制的开场 Prompt**：
+```text
+请先阅读工作区根目录（d:\啤酒饮料矿泉水）的 GDD.md，以及现有 src/types/game.ts、src/data/foodsMeta.ts、src/data/stallLevels.ts、src/audio/soundEngine.ts。
+现在开始第二阶段上半程（W4~W10，接下来的 7 关）的「对话 0：全局数据契约与元数据基座」任务。
+
+你的独占文件（请勿修改引擎逻辑或任何 UI 组件）：
+- src/types/game.ts
+- src/data/foodsMeta.ts
+- src/data/stallLevels.ts
+- src/audio/soundEngine.ts（仅新增空壳/回退方法签名供并行对话调用，勿删改既有音效实现）
+
+具体要求：
+1. 在 src/types/game.ts 中检查并补齐 W4~W10 所需的事件与配置类型（100% 向后兼容既有类型）：
+   - 在 GameEvent 联合类型中补充：
+     * { type: 'tiles_shuffled'; movedTileUids: string[] }（颠勺洗牌事件）
+     * { type: 'customer_called_next'; swappedOutCustomerUid: string; swappedInCustomerUid: string; slotIndex: number }（吆喝叫号换客事件）
+     * { type: 'blogger_order_broken'; customerUid: string; slotIndex: number }（探店美食博主乱序提示事件）
+   - 检查 ToolType、CustomerOrder、WeekLevelConfig 是否已完备支持 shuffle、callNext、foodie、blogger 及 orderIndex。
+2. 在 src/data/foodsMeta.ts 中补齐 W4~W10 新增的 7 道菜完整元数据（均设 phase: 2, implemented: true）：
+   - W4: tiebanyouyu（铁板鱿鱼，bbq）
+   - W5: langyatudou（狼牙土豆，fried）
+   - W6: kaoshenghao（烤生蚝，dish）
+   - W7: roujiamo（肉夹馍，staple）
+   - W8: kaodianfenchang（烤淀粉肠，bbq）
+   - W9: guandongzhu（关东煮，dish）
+   - W10: suanmeitang（冰镇酸梅汤，drink）
+   - 保持 PHASE1_FOOD_IDS / PHASE1_FOODS_LIST 兼容不变，并新增导出 IMPLEMENTED_FOOD_IDS（共 17 道）与 IMPLEMENTED_FOODS_LIST（供图鉴、选关、预览页自动读取），同时让 getFoodsUnlockedAtWeek(week) 基于 IMPLEMENTED_FOODS_LIST 查询。
+3. 在 src/data/stallLevels.ts 中将 Lv.3、Lv.4、Lv.5 的 visualImplemented 更新为 true。
+4. 在 src/audio/soundEngine.ts 中追加以下方法签名（先复用现有音调做安全占位，由并行对话 2 替换为精致拟声）：
+   - playShuffle(): void
+   - playCallNext(): void
+   - playFoodieComplete(): void
+   - playBloggerPerfect(): void
+
+验收标准（Windows PowerShell 请使用 npx.cmd / npm.cmd）：
+- 运行 npx.cmd tsc --noEmit、npx.cmd vitest run 和 npm.cmd run build 全部零错误通过。
+- 完成后简明列出新增导出的类型、17 道菜常量名及新增音效方法签名，供并行对话 1/2/3 直接遵循。
+```
+
+---
+
+### W4~W10 · 对话 1（并行 A）：核心引擎扩容（颠勺/叫号/大胃王/博主）+ W4~W10 关卡与求解器验算
+
+**独占文件**：`src/engine/gameEngine.ts`、`src/engine/levelGenerator.ts`、`src/engine/solver.ts`、`src/engine/scoring.ts`、`src/data/weeksConfig.ts`、`src/engine/__tests__/gameEngine.test.ts`（**严禁修改** `src/types/game.ts`、`src/engine/foodMasks.ts`、任何 UI 组件或美术文件）。
+
+**可直接复制的开场 Prompt**：
+```text
+请先阅读 GDD.md 及当前代码（src/types/game.ts、src/data/foodsMeta.ts、src/data/weeksConfig.ts、src/engine/occlusion.ts、src/engine/gameEngine.ts、src/engine/levelGenerator.ts、src/engine/solver.ts、src/engine/scoring.ts）。
+现在由你完成 W4~W10 的「对话 1：核心玩法机制扩容 + 第 4~10 周精调关卡 + 零道具求解器验算」。
+
+你的独占文件：
+- src/engine/gameEngine.ts
+- src/engine/levelGenerator.ts
+- src/engine/solver.ts
+- src/engine/scoring.ts
+- src/data/weeksConfig.ts
+- src/engine/__tests__/gameEngine.test.ts
+（请勿修改 src/types/game.ts、src/engine/foodMasks.ts 及任何 React 组件/美术文件。）
+
+当前引擎基座注意：
+- 盘面为 100×68 等比坐标系（BOARD_LOGICAL_WIDTH=100, BOARD_LOGICAL_HEIGHT=68, TILE_VISUAL_SIZE=20），使用 16×16 真实轮廓旋转压盖判定与 Best-Candidate 有机杂乱散堆算法。
+- W1~W3 现为 30/40/47 食材、3/4/5 层，请保持 W1~W3 现有配置不变。
+
+具体要求：
+1. 在 src/engine/gameEngine.ts 中完整实装剩余 2 个免费夜市工具（保留原有 undo / addTray 不变，并确保能被 undo 正常撤销）：
+   - 颠勺洗牌（shuffle）：保持盘面剩余 status==='board' 食材的槽位数量与层级不变，确定性重排这些盘面食材的 foodId 分配（并施加轻微位置/旋转微扰），算法轻微倾斜：优先把当前在场食客急需的菜品分配至较浅层（coveredBy 最少），重算 coveredBy 后派发 tiles_shuffled 与 tool_used 事件；若盘面无剩余食材则 no-op。
+   - 吆喝叫号（callNext）：需要 queueCustomers.length > 0。若传入 targetCustomerUid 则选该在场食客，否则自动挑选“当前最卡住”（已上菜最少且剩余所需菜不在盘面顶层）的在场食客退回 queueCustomers 队尾（保留其已完成进度或仅换走未完成订单——退回队尾时保持原 items 状态即可）；同时从排队区优先挑选“最能匹配当前空盘（traySlots）中已有食材”的新食客立刻插队入该槽位（重置 enteredAtMs），派发 customer_called_next 与 tool_used 事件，并**立刻执行 runChainRescue** 触发空盘连锁解套！
+2. 完善特殊食客规则（对齐 GDD 第 5 节）：
+   - 深夜大胃王（foodie）：4~5 样大餐（允许同款 2 份），avatarId='foodie_1'，完成时固定发放 +180 彩蛋口碑。
+   - 探店美食博主（blogger）：3 样招牌菜，每项带 orderIndex: 1/2/3 且 orderedStrict: true，avatarId='blogger_1'。严格按 ①→②→③ 交付时结账发放 +200 彩蛋口碑；若玩家先点了非当前顺序项，标记 strictOrderBroken=true 并派发 blogger_order_broken 事件，但仍允许正常交付通关（仅不发 +200 彩蛋）。同时核验多客同需求优先级（外卖小哥 > 所缺最少 > 博主下一道顺序菜 > 从左到右）和空盘连锁解套对博主的正确兼容。
+3. 在 src/data/weeksConfig.ts 与 src/engine/levelGenerator.ts 中新增第 4~10 周（全盘严格配平、有机杂乱散堆、同层无重叠、确定性稳定）：
+   - 均采用 baseTrayCount: 4, maxTrayCount: 5, activeCustomerSlots: 3，普通食客以 3 样点单为主（偶有 2 样收尾配平）：
+   - W4：11 种菜（解锁 tiebanyouyu）、52 食材、5 层、undo×2 + addTray×1 + shuffle×1
+   - W5：12 种菜（解锁 langyatudou）、57 食材、6 层、外卖小哥×2、undo×2 + addTray×1 + shuffle×1
+   - W6：13 种菜（解锁 kaoshenghao）、62 食材、6 层、深夜大胃王×1 + 外卖小哥×1、undo×2 + addTray×1 + shuffle×1
+   - W7：14 种菜（解锁 roujiamo）、66 食材、7 层、大胃王×1 + 外卖小哥×2、undo×2 + addTray×1 + shuffle×1 + callNext×1（解锁吆喝叫号）
+   - W8：15 种菜（解锁 kaodianfenchang）、70 食材、7 层、大胃王×2 + 外卖小哥×1、undo×2 + addTray×1 + shuffle×1 + callNext×1
+   - W9：16 种菜（解锁 guandongzhu）、75 食材、8 层、大胃王×2 + 外卖小哥×2、undo×2 + addTray×1 + shuffle×1 + callNext×1
+   - W10：17 种菜（解锁 suanmeitang）、80 食材、8 层、探店美食博主×2 + 大胃王×1 + 外卖小哥×2、undo×2 + addTray×1 + shuffle×1 + callNext×1
+   - 为 5~8 层提供层次分明的 buildOrganicLayerSlots 层数分配方案（如 5L:[12,11,11,10,8]、6L:[12,11,11,10,9,9] 等按总食材灵活配平），确保高层优先偏心盖住未覆盖下层，开局顶层露出数控制在 7~11 个之间，既有杂乱烟火感又有空盘博弈张力。
+4. 编写全面单元测试（src/engine/__tests__/gameEngine.test.ts）：
+   - 覆盖 shuffle（洗牌后总数配平、浅层倾斜、可撤回）、callNext（优先召回能消化空盘的食客并立刻连锁解套）、foodie（4~5 样 +180 彩蛋）、blogger（严格顺序 +200 vs 乱序仍可通关无彩蛋）。
+   - 对 W1~W10 全部 10 关运行零道具求解器验算（验证 100% 存在零道具通关解且全盘配平、同层零重叠），并打印 W1~W10 求解器验算摘要表。
+
+验收标准（Windows PowerShell 请使用 npx.cmd / npm.cmd）：
+- npx.cmd vitest run 全部通过（且总耗时可控），npx.cmd tsc --noEmit 与 npm.cmd run build 零错误通过。
+```
+
+---
+
+### W4~W10 · 对话 2（并行 B）：7 道新菜手绘 WebP + 16×16 掩码 + Lv.3~5 摊位 + 大胃王/博主立绘 + 新音效
+
+**独占文件**：`src/assets/foods/*`、`src/engine/foodMasks.ts`、`src/components/StallBackdrop.tsx`、`src/components/CustomerAvatar.tsx`、`src/audio/soundEngine.ts`、`src/pages/AssetGalleryDev.tsx`（**严禁修改** `src/types/game.ts`、`src/engine/gameEngine.ts`、`src/engine/levelGenerator.ts`、`src/data/weeksConfig.ts`、`GameBoardView.tsx`、`HomeView.tsx`）。
+
+**可直接复制的开场 Prompt**：
+```text
+请先阅读 GDD.md（重点看第 5、6.1、6.3、7 节）、src/data/foodsMeta.ts、src/assets/foods/foodStickers.ts、src/assets/foods/stallsAndAvatars.ts、src/engine/foodMasks.ts、src/components/StallBackdrop.tsx、src/components/CustomerAvatar.tsx、src/audio/soundEngine.ts。
+现在由你完成 W4~W10 的「对话 2：手绘 WebP 美术资产扩容、真实轮廓掩码与新工具拟声音效」。
+
+你的独占文件：
+- src/assets/foods/*
+- src/engine/foodMasks.ts
+- src/components/StallBackdrop.tsx
+- src/components/CustomerAvatar.tsx
+- src/audio/soundEngine.ts
+- src/pages/AssetGalleryDev.tsx
+（请勿修改 src/types/game.ts、src/engine/gameEngine.ts、src/engine/levelGenerator.ts、src/data/weeksConfig.ts 及其他页面组件。）
+
+生图与抠图工程规范（严格遵守）：
+- 按全局规则优先使用 gflow image 生成全部手绘插画，不要直接调用内置 image-generator；同一 profile 必须串行生成（不可并发）；若使用 --ref 传现有 WebP 作为画风参考，请先转为临时 PNG/JPG 再传，不要直接把 WebP 传给 --ref。
+- 贴纸、头像、立绘均需用 Python + Pillow（可用 uv run --with pillow python）精细抠除白底/纯色背景，输出透明底 WebP；贴纸需保持统一「深棕手绘内线 + 外圈圆润纯白粗模切贴纸边」，尺寸 256×256；立绘参考现有 standees/normal_1.webp 保持一致比例与透明底半身构图。
+
+具体要求：
+1. 生成并接入 7 道新夜市小吃手绘贴纸 WebP（src/assets/foods/stickers/*.webp，剪影与主色调强区分）：
+   - tiebanyouyu.webp（铁板鱿鱼：粉白焦香大串+翘起触须）
+   - langyatudou.webp（狼牙土豆：纸盒盛金黄波浪土豆条+红辣油青葱）
+   - kaoshenghao.webp（烤生蚝：灰白贝壳+金黄蒜蓉粉丝小米辣）
+   - roujiamo.webp（肉夹馍：圆鼓焦香白吉馍开口夹满卤肉香菜）
+   - kaodianfenchang.webp（烤淀粉肠：亮红开花斜切口大烤肠撒辣椒粉）
+   - guandongzhu.webp（关东煮：暖色纸杯插满鱼丸萝卜串冒热气）
+   - suanmeitang.webp（冰镇酸梅汤：深紫红胖墩透明杯+晶莹冰块桂花）
+   - 全部导出到 src/assets/foods/foodStickers.ts。
+2. 更新 src/engine/foodMasks.ts：
+   - 用 Python 读取上述 7 张新 WebP 贴纸的真实 alpha 通道（alpha >= 96，16×16 网格），生成对应的 16×16 十六进制位图追加进 RAW_FOOD_MASK_ROWS，保证新菜在游戏盘面同样具备像素级精准旋转压盖与点击穿透。
+3. 生成并接入 Lv.3 ~ Lv.5 三阶手绘摊位场景 WebP（src/assets/foods/stalls/stall_lv3..5.webp，参考 stall_lv2.webp 画风与暖夜深靛蓝氛围，上方保留 HUD 呼吸区、下方保留顾客站立台面线）：
+   - stall_lv3.webp：复古铁皮移动餐车（亮灯车窗、铁板白烟、夜市路人剪影）
+   - stall_lv4.webp：霓虹招牌人气档口（暖橘+粉青中式霓虹灯牌、排队小围栏、热闹烟火）
+   - stall_lv5.webp：全城爆火网红大排档（巨型发光大排档门头、满座举杯烟火气、夜空星火）
+   - 接入 stallsAndAvatars.ts 与 StallBackdrop.tsx（为 Lv.3~Lv.5 配备专属轻微动效点缀：滋啦白烟/霓虹微闪/庆典烟花）。
+4. 生成并接入 2 位新特殊食客的圆形头像（avatars/）与透明底半身立绘（standees/）：
+   - foodie_1.webp（深夜大胃王：憨厚微胖戴围兜/撸袖子、两眼放光馋嘴表情）
+   - blogger_1.webp（探店美食博主：潮流穿搭、举着手机/自拍杆或小话筒探店打卡表情）
+   - 导出至 stallsAndAvatars.ts，并扩展 getCustomerStandeeImage(type, avatarId) 支持 'foodie' 与 'blogger'，同时完善 CustomerAvatar.tsx 渲染。
+5. 完善 src/audio/soundEngine.ts（Web Audio API 零外链合成）：
+   - 实装 playShuffle（铁锅颠勺翻炒沙沙+清脆金属轻响）、playCallNext（清脆吆喝铜铃双响）、playFoodieComplete（豪爽满足低音+欢快和弦）、playBloggerPerfect（打卡闪光亮晶晶琶音）。
+6. 升级 src/pages/AssetGalleryDev.tsx，在一页内集中展示全部 17 道贴纸（正常态/压盖态）、Lv.1~Lv.5 摊位场景、7 位食客头像与立绘及新增音效试听按钮。
+
+验收标准（Windows PowerShell 请使用 npx.cmd / npm.cmd）：
+- 所有新增 WebP 均经肉眼/read_file 核查无白边残留、无畸形、画风与首批资产高度一致；
+- npx.cmd tsc --noEmit、npx.cmd vitest run 与 npm.cmd run build 全部通过。
+```
+
+---
+
+### W4~W10 · 对话 3（并行 C）：外围界面扩容（W1~W10 选关与亮色优化、17 道图鉴、Lv.3~5 庆典与存档）
+
+**独占文件**：`src/store/progressStore.ts`、`src/components/HomeView.tsx`、`src/components/FoodCodexModal.tsx`、`src/components/ResultModal.tsx`、`src/components/StallUpgradeModal.tsx`（**严禁修改** `src/types/game.ts`、`src/engine/*`、对话 2 文件、`GameBoardView.tsx`、`App.tsx`）。
+
+**可直接复制的开场 Prompt**：
+```text
+请先阅读 GDD.md 及当前代码（src/types/game.ts、src/data/foodsMeta.ts、src/data/stallLevels.ts、src/store/progressStore.ts、src/components/HomeView.tsx、src/components/FoodCodexModal.tsx、src/components/ResultModal.tsx、src/components/StallUpgradeModal.tsx）。
+现在由你完成 W4~W10 的「对话 3：外围选关扩容、选关视觉优化、17 道图鉴与 Lv.3~5 摊位升级庆典」。
+
+你的独占文件：
+- src/store/progressStore.ts
+- src/components/HomeView.tsx
+- src/components/FoodCodexModal.tsx
+- src/components/ResultModal.tsx
+- src/components/StallUpgradeModal.tsx
+（请勿修改 src/types/game.ts、src/engine/*、美术资源、GameBoardView.tsx 及 App.tsx。）
+
+具体要求：
+1. src/components/HomeView.tsx：
+   - 开放展示 W1 ~ W10 共 10 周可玩选关卡片（读取 props.weeks 或内置 W1~W10 默认清单；预告区改为展示 W11 ~ W20“第二阶段下半程 · 敬请期待”）。
+   - **修复用户反馈的选关配色误解**：之前未选中周数的左侧 WEEK 徽章偏灰暗，容易被误以为未解锁。请优化为：所有已解锁关卡的 WEEK 徽章均保持明亮有精神的暖色/区分色（如已通关带温暖质感、可玩态清亮），而“当前选中态”通过高亮发光边框 + 明确角标（如「已选中」小标或微抬升亮金光晕）突出，避免未选中的 W2~W10 发灰像锁定态！
+   - 美食图鉴按钮进度改为动态统计 IMPLEMENTED_FOODS_LIST.length（即 X/17），不再写死 X/10。
+   - 顶部摊位进度条完整适配 Lv.1~Lv.5（0/5/12/20/30 星），达到 30 星满级时优雅显示「满级 · 夜市食神大排档」徽章与进度 100%。
+2. src/components/FoodCodexModal.tsx：
+   - 自动展示全部已实装的 17 道夜市小吃（支持按分类标签快速筛选，如全部 / 烧烤串 / 铁板炸物 / 硬菜 / 主食 / 冰饮甜品），已解锁显示彩色贴纸+风味标签+售出份数+馋人文案，未解锁显示真实剪影与“第 X 周通关解锁”提示。
+3. src/components/ResultModal.tsx & src/components/StallUpgradeModal.tsx：
+   - ResultModal：支持完整展示 W1~W10 结算、“下一周”按钮自动判断是否有下一开放周（W10 通关后显示“本阶段完美收官 · 返回主界面”或“重玩冲三星”），并清晰呈现特殊食客彩蛋分（外卖小哥/大胃王/美食博主）。
+   - StallUpgradeModal：完整适配 Lv.1→2、Lv.2→3、Lv.3→4、Lv.4→5 全链路升级庆典对比（含 Lv.5 满级专属“全城爆火网红大排档”烟花庆典文案）。
+4. src/store/progressStore.ts：
+   - 确保完全向后兼容玩家现有 localStorage 存档（不丢失已有 W1~W3 星级与口碑）；
+   - 核查 getRecommendedWeek、recordWeekClear 对 10 关、17 道菜、30 星满级计算的准确性。
+
+验收标准（Windows PowerShell 请使用 npx.cmd / npm.cmd）：
+- npx.cmd tsc --noEmit、npx.cmd vitest run 与 npm.cmd run build 零错误通过；
+- 375px~460px 竖屏排版精致不溢出，W1~W10 列表滚动流畅。
+```
+
+---
+
+### W4~W10 · 对话 4（合龙验收）：3 客并排舞台 + 4 工具交互动效 + 博主顺序标号 + 全 10 关实机联调
+
+**时机**：等 W4~W10 对话 1、2、3 全部完成后再开启。  
+**独占文件**：`src/components/GameBoardView.tsx`、`src/components/FlyingFoodLayer.tsx`、`src/App.tsx`（若联调发现跨模块接口小差异可做最小修复并在总结中列出）。
+
+**可直接复制的开场 Prompt**：
+```text
+请先阅读 GDD.md，并快速检查当前工作区中 W4~W10 对话 0~3 已完成的全部增量改动。现在由你完成 W4~W10 的最终合龙任务：「对话 4：3 客并排主舞台、颠勺/叫号动效、大胃王与博主专属 UI 及全 10 关实机联调验收」。
+
+你的独占文件：
+- src/components/GameBoardView.tsx
+- src/components/FlyingFoodLayer.tsx
+- src/App.tsx
+
+具体要求：
+1. 顶部区优雅适配 2 客 / 3 客并排（W1~W3 为 2 客，W4~W10 为 3 客）：
+   - 当 activeCustomers.length === 3 时，自动切换为 3 列紧凑布局（适当微调立绘高度、漫画气泡字号/行高与胸前订单槽尺寸），确保在 375px~460px 竖屏上 3 位立绘+气泡+订单清晰不重叠、不挤出画面。
+   - 深夜大胃王（foodie）专属视觉：4~5 样订单槽紧凑排列（如 2 行或自适应小格，支持同菜多份独立打勾），气泡带「大胃王 +180」暖橘徽章，结账时播放 playFoodieComplete 与大额口碑飘字。
+   - 探店美食博主（blogger）专属视觉：每个订单菜品槽角标展示清晰的 ① / ② / ③ 顺序号，当前下一道推荐菜带醒目呼吸高亮框；若未乱序则显示「顺序 +200」徽章，触发 blogger_order_broken 后温和飘字“乱序啦 · 仍可继续出餐”并将顺序徽章切换为普通态，完成严格顺序时播放 playBloggerPerfect。
+2. 底部免费工具栏升级支持全部 4 个工具（撤回、加盘、颠勺洗牌、吆喝叫号）：
+   - 根据本关配置或当前已解锁工具紧凑排布（2 个或 4 个按钮均在手机单屏整齐放得下，不溢出、不挤压 5 个空盘位）：
+   - 「颠勺洗牌（shuffle）」：点击触发 USE_TOOL('shuffle')，播放 playShuffle，给盘面添加“热锅颠勺”摇晃弹起过渡动画并弹出“热锅颠一颠！”飘字。
+   - 「吆喝叫号（callNext）」：点击支持进入轻选客模式（高亮在场食客供点选换走，再点按钮或直接自动换走最卡住食客），触发 USE_TOOL('callNext')，播放 playCallNext、弹出“下位先来！”飘字，并完整衔接被唤入新客触发的 120ms 阶梯空盘连锁解套飞菜演出！
+3. src/App.tsx：
+   - 接入全部 W1~W10 开放关卡（通过 getImplementedWeeks() 自动传递）；
+   - 首次启动静默预加载全部新增手绘 WebP（17 张贴纸 + 5 张摊位 + 7 张立绘/头像）。
+4. 全链路验证（Windows PowerShell 使用 npx.cmd / npm.cmd；无头浏览器验证用 C:\Users\15940\.agent-reach\tools\uv\tools\gflow-cli\Scripts\python.exe）：
+   - 运行 npx.cmd vitest run（重点确认对话 2 写入真实 16×16 新菜轮廓掩码后，W1~W10 全部 10 关依然 100% 零道具求解通过！若有极个别种子因真实轮廓变瘦需要微调，做最小校准并重跑单测）、npx.cmd tsc --noEmit、npm.cmd run build；
+   - 启动本地预览服务，用 Playwright 在 390×844 与 460×844 竖屏下完整验收：主界面 W1~W10 选关配色与 17 道图鉴、W4（3 客并排+颠勺洗牌）、W6（深夜大胃王）、W7（吆喝叫号+连锁解套）、W10（美食博主 ①②③ 顺序+Lv.5 大排档），确认零控制台报错、无排版溢出与遮挡。
+```
+
+---
+
+## 第二阶段下半程（W11~W20 终极完整版：后续规划）
+
+W4~W10 实机试玩满意后，再按同样模式补齐剩余 **7 道菜**（`kaoqiezi`、`guobaorou`、`chaohefen`、`yanshuimaodou`、`paihuanggua`、`luyabo`、`shengjianbao`）、第 4 类特殊食客（**微醺拼单大哥**，W14 解锁）、**W11~W20** 关卡配置与营业战报分享卡片 `ShareCardModal.tsx` 即可收官全部 20 周。

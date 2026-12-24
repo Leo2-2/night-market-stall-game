@@ -347,6 +347,21 @@ export type GameEvent =
       swappedCustomerUid?: string;
     }
   | {
+      type: 'tiles_shuffled';
+      movedTileUids: string[];
+    }
+  | {
+      type: 'customer_called_next';
+      swappedOutCustomerUid: string;
+      swappedInCustomerUid: string;
+      slotIndex: number;
+    }
+  | {
+      type: 'blogger_order_broken';
+      customerUid: string;
+      slotIndex: number;
+    }
+  | {
       type: 'game_won';
       score: ScoreBreakdown;
     }
