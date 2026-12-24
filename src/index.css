@@ -1,0 +1,176 @@
+:root {
+  /* 暖夜霓虹基础配色（来自 GDD 7.1） */
+  --nm-bg-night: #14182b;
+  --nm-bg-night-deep: #0e1120;
+  --nm-bg-surface: #1e243d;
+  --nm-bg-elevated: #283052;
+  --nm-bg-mat: #2c2f42;
+  --nm-bg-mat-warm: #36313a;
+
+  /* 暖灯与霓虹点缀色 */
+  --nm-warm-amber: #ffb74d;
+  --nm-warm-gold: #ffd54f;
+  --nm-warm-orange: #ff8a3d;
+  --nm-neon-pink: #ff5e7e;
+  --nm-neon-cyan: #4dd0e1;
+  --nm-neon-green: #5ce69a;
+  --nm-danger: #ff5b6b;
+
+  /* 文字色 */
+  --nm-text-primary: #fff8eb;
+  --nm-text-secondary: #c9cfe8;
+  --nm-text-muted: #8a92b8;
+  --nm-ink-brown: #3a2318;
+
+  /* 边框、贴纸与投影 */
+  --nm-border-soft: rgba(255, 248, 235, 0.14);
+  --nm-sticker-outline: #ffffff;
+  --nm-shadow-sticker: 0 6px 12px rgba(7, 10, 22, 0.42);
+  --nm-shadow-card: 0 10px 28px rgba(7, 10, 22, 0.48);
+
+  /* 9:16 竖屏三区高度比例（GDD 2.1） */
+  --nm-zone-top-ratio: 28%;
+  --nm-zone-mid-ratio: 50%;
+  --nm-zone-bottom-ratio: 22%;
+
+  /* 竖屏容器尺寸 */
+  --nm-stage-max-width: 460px;
+
+  /* 字体 */
+  --nm-font-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+    system-ui, -apple-system, sans-serif;
+
+  /* 安全区适配 */
+  --nm-safe-top: env(safe-area-inset-top, 0px);
+  --nm-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nm-safe-left: env(safe-area-inset-left, 0px);
+  --nm-safe-right: env(safe-area-inset-right, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 0%, #232a4b 0%, var(--nm-bg-night) 55%, var(--nm-bg-night-deep) 100%);
+  color: var(--nm-text-primary);
+  font-family: var(--nm-font-sans);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 外层居中容器：PC 浏览时呈现柔和夜色背景中的 9:16 竖屏舞台，手机端铺满 */
+.nm-viewport {
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.nm-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: var(--nm-stage-max-width);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1a2038 0%, var(--nm-bg-night) 45%, #121629 100%);
+  padding-top: var(--nm-safe-top);
+  padding-bottom: var(--nm-safe-bottom);
+  padding-left: var(--nm-safe-left);
+  padding-right: var(--nm-safe-right);
+}
+
+/* 宽屏桌面端保持精致 9:16 比例与暖夜阴影 */
+@media (min-width: 520px) {
+  .nm-viewport {
+    padding: 16px;
+  }
+
+  .nm-stage {
+    height: min(calc(100dvh - 32px), 920px);
+    aspect-ratio: 9 / 16;
+    width: auto;
+    border-radius: 28px;
+    border: 1px solid rgba(255, 183, 77, 0.2);
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* 常用三区辅助类（供后续对话直接使用） */
+.nm-zone-top {
+  flex: 0 0 var(--nm-zone-top-ratio);
+  min-height: 0;
+  position: relative;
+}
+
+.nm-zone-mid {
+  flex: 0 0 var(--nm-zone-mid-ratio);
+  min-height: 0;
+  position: relative;
+}
+
+.nm-zone-bottom {
+  flex: 0 0 var(--nm-zone-bottom-ratio);
+  min-height: 0;
+  position: relative;
+}
+
+/* 压盖态通用过渡（配合 FoodSticker） */
+.nm-sticker-covered {
+  filter: brightness(0.55) saturate(0.75);
+}
+
+.nm-sticker-ready {
+  filter: brightness(1) drop-shadow(var(--nm-shadow-sticker));
+}
+
+@keyframes nm-pop-in {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.7;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.nm-anim-pop-in {
+  animation: nm-pop-in 220ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+/* 兼容减少动态效果设置 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
