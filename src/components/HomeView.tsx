@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import { IMPLEMENTED_FOODS_LIST } from '../data/foodsMeta';
 import { MAX_STALL_STARS, getStallProgressInfo } from '../data/stallLevels';
-import { getRecommendedWeek, getWeekRecord } from '../store/progressStore';
-import type { PlayerProgress, StarRating } from '../types/game';
+import { getRecommendedWeek, getWeekRecord, isWeekUnlocked } from '../store/progressStore';
+import type { PlayerProgress, StarRating, WeekPhase } from '../types/game';
 import { StallBackdrop } from './StallBackdrop';
 
 /** 主界面单周选关摘要 */
@@ -27,11 +27,13 @@ export interface HomeViewProps {
   onStartWeek: (week: number) => void;
   /** 打开美食图鉴 */
   onOpenCodex: () => void;
+  /** 可选：打开营业战报分享卡 */
+  onOpenShareCard?: () => void;
   /** 切换音效开关 */
   onToggleSound: () => void;
   /** 确认重置进度 */
   onResetProgress: () => void;
-  /** 是否强制顺序解锁前一周（默认 false，方便直接体验/测试） */
+  /** 是否强制顺序解锁前一周（默认 true：前一周至少 1 星通关后才解锁下一周） */
   requireSequentialUnlock?: boolean;
   className?: string;
 }
@@ -117,26 +119,147 @@ const DEFAULT_IMPLEMENTED_WEEKS: readonly HomeWeekSummary[] = [
     implemented: true,
     maxStars: 3,
   },
+  {
+    week: 11,
+    title: '第11周：蒜香烤茄子',
+    subtitle: '8层叠放升级 · 烤茄子上新冲星',
+    highlightTag: '烤茄子',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 12,
+    title: '第12周：爆汁生煎包',
+    subtitle: '9层错落翻找 · 生煎包爆汤登场',
+    highlightTag: '生煎包',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 13,
+    title: '第13周：锅气炒河粉',
+    subtitle: '20种菜品同台 · 猛火锅气炒河粉',
+    highlightTag: '炒河粉',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 14,
+    title: '第14周：微醺拼单客',
+    subtitle: '微醺拼单大哥登场 · 吃完追单 +140',
+    highlightTag: '微醺大哥',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 15,
+    title: '第15周：脆爽拍黄瓜',
+    subtitle: '10层深叠博弈 · 清脆拍黄瓜上新',
+    highlightTag: '10层深叠',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 16,
+    title: '第16周：酥脆锅包肉',
+    subtitle: '全类食客齐聚 · 酸甜锅包肉登场',
+    highlightTag: '锅包肉',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 17,
+    title: '第17周：卤味全图鉴',
+    subtitle: '卤鸭脖上线 · 24道夜市图鉴集齐',
+    highlightTag: '全24道菜',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 18,
+    title: '第18周：排号不夜城',
+    subtitle: '11层极限叠放 · 三位微醺大哥齐发',
+    highlightTag: '11层叠放',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 19,
+    title: '第19周：食神前夜祭',
+    subtitle: '107份食材大考 · 四大特殊客满编',
+    highlightTag: '百份食材',
+    implemented: true,
+    maxStars: 3,
+  },
+  {
+    week: 20,
+    title: '第20周：夜市嘉年华',
+    subtitle: '全城夜市收官大考 · 37位食客爆单',
+    highlightTag: '终极收官',
+    implemented: true,
+    maxStars: 3,
+  },
 ] as const;
 
-interface Phase2PreviewItem {
-  week: number;
-  tag: string;
-  milestone?: boolean;
+interface PhaseGroupMeta {
+  key: WeekPhase;
+  label: string;
+  shortLabel: string;
+  minWeek: number;
+  maxWeek: number;
+  desc: string;
 }
 
-const PHASE2_WEEK_PREVIEWS: readonly Phase2PreviewItem[] = [
-  { week: 11, tag: '连击冲星' },
-  { week: 12, tag: '生煎新菜' },
-  { week: 13, tag: '18种菜品' },
-  { week: 14, tag: '微醺大哥', milestone: true },
-  { week: 15, tag: '群客同台' },
-  { week: 16, tag: '9层叠放' },
-  { week: 17, tag: '22种菜品' },
-  { week: 18, tag: '极限周转' },
-  { week: 19, tag: '100+食材' },
-  { week: 20, tag: '嘉年华', milestone: true },
+const WEEK_PHASE_GROUPS: readonly PhaseGroupMeta[] = [
+  {
+    key: 'novice',
+    label: '新手出摊',
+    shortLabel: 'W1~4 新手',
+    minWeek: 1,
+    maxWeek: 4,
+    desc: '开摊上手 · 认识空盘连锁与基础工具',
+  },
+  {
+    key: 'steady',
+    label: '站稳脚跟',
+    shortLabel: 'W5~8 站稳',
+    minWeek: 5,
+    maxWeek: 8,
+    desc: '大胃王与吆喝叫号登场 · 6~7层深叠周转',
+  },
+  {
+    key: 'rising',
+    label: '人气攀升',
+    shortLabel: 'W9~12 攀升',
+    minWeek: 9,
+    maxWeek: 12,
+    desc: '探店博主顺序打卡 · 8~9层预判解套',
+  },
+  {
+    key: 'hot',
+    label: '火爆排号',
+    shortLabel: 'W13~16 排号',
+    minWeek: 13,
+    maxWeek: 16,
+    desc: '微醺拼单大哥追单 +140 · 群客同台',
+  },
+  {
+    key: 'peak',
+    label: '巅峰大排档',
+    shortLabel: 'W17~20 巅峰',
+    minWeek: 17,
+    maxWeek: 20,
+    desc: '24道菜全图鉴集齐 · 11层嘉年华收官大考',
+  },
 ] as const;
+
+function getPhaseForWeek(week: number): WeekPhase {
+  if (week <= 4) return 'novice';
+  if (week <= 8) return 'steady';
+  if (week <= 12) return 'rising';
+  if (week <= 16) return 'hot';
+  return 'peak';
+}
 
 const HOME_VIEW_STYLES = `
 .nm-home-root {
@@ -318,12 +441,97 @@ const HOME_VIEW_STYLES = `
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 183, 77, 0.3) transparent;
+}
+
+.nm-home-phase-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.nm-home-phase-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.nm-home-phase-pill {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 248, 235, 0.14);
+  background: rgba(30, 36, 61, 0.85);
+  color: var(--nm-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: all 140ms ease;
+}
+
+.nm-home-phase-pill--active {
+  border-color: rgba(255, 213, 79, 0.72);
+  background: rgba(255, 183, 77, 0.22);
+  color: #ffe8a3;
+  box-shadow: 0 2px 10px rgba(255, 183, 77, 0.22);
+}
+
+.nm-home-phase-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nm-home-phase-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 248, 235, 0.08);
+}
+
+.nm-home-phase-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nm-home-phase-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #2b1608;
+  background: linear-gradient(135deg, #ffe082, #ffb74d);
+}
+
+.nm-home-phase-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--nm-text-primary);
+  white-space: nowrap;
+}
+
+.nm-home-phase-desc {
+  font-size: 10.5px;
+  color: var(--nm-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .nm-home-body::-webkit-scrollbar {
@@ -546,78 +754,6 @@ const HOME_VIEW_STYLES = `
   color: var(--nm-neon-green);
 }
 
-.nm-home-preview-box {
-  padding: 10px 10px 11px;
-  border-radius: 14px;
-  background: rgba(20, 24, 42, 0.65);
-  border: 1px dashed rgba(201, 207, 232, 0.2);
-}
-
-.nm-home-preview-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.nm-home-preview-badge {
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  color: #aeb6d8;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.nm-home-preview-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-}
-
-@media (max-width: 360px) {
-  .nm-home-preview-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.nm-home-preview-item {
-  padding: 6px 4px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  color: rgba(166, 174, 206, 0.72);
-  text-align: center;
-}
-
-.nm-home-preview-item--milestone {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.13);
-  color: rgba(196, 203, 228, 0.85);
-}
-
-.nm-home-preview-week {
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.nm-home-preview-tag {
-  font-size: 9px;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
 .nm-home-footer {
   flex: 0 0 auto;
   padding: 10px 14px 12px;
@@ -666,12 +802,13 @@ const HOME_VIEW_STYLES = `
 
 .nm-home-actions {
   display: grid;
-  grid-template-columns: 1.45fr 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
 
 .nm-home-action-btn {
-  height: 38px;
+  height: 36px;
+  min-width: 0;
   padding: 0 8px;
   border-radius: 11px;
   border: 1px solid rgba(255, 248, 235, 0.14);
@@ -682,18 +819,30 @@ const HOME_VIEW_STYLES = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   white-space: nowrap;
+  overflow: hidden;
   transition: transform 120ms ease, background 160ms ease;
 }
 
-.nm-home-action-btn:active {
+.nm-home-action-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.nm-home-action-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 
 .nm-home-action-btn--codex {
   background: linear-gradient(135deg, rgba(77, 208, 225, 0.2), rgba(40, 48, 82, 0.9));
   border-color: rgba(77, 208, 225, 0.36);
+}
+
+.nm-home-action-btn--share {
+  background: linear-gradient(135deg, rgba(255, 183, 77, 0.22), rgba(255, 94, 126, 0.16));
+  border-color: rgba(255, 213, 79, 0.42);
+  color: #ffe8a3;
 }
 
 .nm-home-action-btn--muted {
@@ -809,9 +958,10 @@ export function HomeView({
   initialSelectedWeek,
   onStartWeek,
   onOpenCodex,
+  onOpenShareCard,
   onToggleSound,
   onResetProgress,
-  requireSequentialUnlock = false,
+  requireSequentialUnlock = true,
   className = '',
 }: HomeViewProps) {
   const weekList = weeks && weeks.length > 0 ? weeks : DEFAULT_IMPLEMENTED_WEEKS;
@@ -824,7 +974,11 @@ export function HomeView({
   const [selectedWeek, setSelectedWeek] = useState<number>(
     initialSelectedWeek ?? recommendedWeek
   );
+  const [activePhase, setActivePhase] = useState<WeekPhase>(
+    () => getPhaseForWeek(initialSelectedWeek ?? recommendedWeek)
+  );
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const phaseSectionRefs = useRef<Partial<Record<WeekPhase, HTMLDivElement | null>>>({});
 
   const stallInfo = useMemo(
     () => getStallProgressInfo(progress.totalStars),
@@ -837,13 +991,34 @@ export function HomeView({
     return progress.unlockedFoods.filter((id) => validIds.has(id)).length;
   }, [progress.unlockedFoods]);
 
-  const effectiveSelectedWeek = weekList.some((w) => w.week === selectedWeek)
+  const isWeekPlayable = (weekNum: number) => {
+    if (!requireSequentialUnlock) return true;
+    return isWeekUnlocked(progress, weekNum);
+  };
+
+  const effectiveSelectedWeek = weekList.some(
+    (w) => w.week === selectedWeek && isWeekPlayable(w.week)
+  )
     ? selectedWeek
     : recommendedWeek;
 
-  const isWeekPlayable = (weekNum: number) => {
-    if (!requireSequentialUnlock || weekNum <= 1) return true;
-    return Boolean(getWeekRecord(progress, weekNum - 1)?.cleared);
+  const groupedPhases = useMemo(() => {
+    return WEEK_PHASE_GROUPS.map((group) => ({
+      ...group,
+      weeks: weekList.filter(
+        (w) => w.week >= group.minWeek && w.week <= group.maxWeek
+      ),
+    })).filter((group) => group.weeks.length > 0);
+  }, [weekList]);
+
+  const handleJumpToPhase = (phase: WeekPhase) => {
+    soundEngine.unlock();
+    soundEngine.playClick();
+    setActivePhase(phase);
+    const el = phaseSectionRefs.current[phase];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   const handleSelectWeek = (weekNum: number) => {
@@ -851,9 +1026,11 @@ export function HomeView({
     soundEngine.unlock();
     soundEngine.playClick();
     setSelectedWeek(weekNum);
+    setActivePhase(getPhaseForWeek(weekNum));
   };
 
   const handleStartClick = () => {
+    if (!isWeekPlayable(effectiveSelectedWeek)) return;
     soundEngine.unlock();
     soundEngine.playClick();
     onStartWeek(effectiveSelectedWeek);
@@ -875,6 +1052,7 @@ export function HomeView({
     soundEngine.playClick();
     setConfirmResetOpen(false);
     setSelectedWeek(1);
+    setActivePhase('novice');
     onResetProgress();
   };
 
@@ -951,7 +1129,7 @@ export function HomeView({
         </StallBackdrop>
       </header>
 
-      {/* 中部滚动区：W1~W10 选关卡片 + W11~W20 预告入口 */}
+      {/* 中部滚动区：5 大阶段快捷锚点 + W1~W20 选关卡片 */}
       <main className="nm-home-body">
         <section aria-label="出摊关卡列表">
           <div className="nm-home-section-head">
@@ -964,98 +1142,118 @@ export function HomeView({
             </span>
           </div>
 
-          <div className="nm-home-week-list">
-            {weekList.map((weekCfg) => {
-              const rec = getWeekRecord(progress, weekCfg.week);
-              const earnedStars: StarRating = rec?.cleared ? rec.bestStars : 0;
-              const bestScore = rec?.bestScore ?? 0;
-              const playable = isWeekPlayable(weekCfg.week);
-              const selected = effectiveSelectedWeek === weekCfg.week;
-              const isCleared = Boolean(rec?.cleared);
-              const isRecommended = weekCfg.week === recommendedWeek && !isCleared;
+          <nav
+            className="nm-home-phase-nav"
+            aria-label="出摊阶段快捷跳转"
+            data-testid="home-phase-nav"
+          >
+            {groupedPhases.map((group) => (
+              <button
+                key={group.key}
+                type="button"
+                data-testid={`home-phase-tab-${group.key}`}
+                className={[
+                  'nm-home-phase-pill',
+                  activePhase === group.key ? 'nm-home-phase-pill--active' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onClick={() => handleJumpToPhase(group.key)}
+              >
+                {group.shortLabel}
+              </button>
+            ))}
+          </nav>
 
-              return (
-                <button
-                  key={weekCfg.week}
-                  type="button"
-                  data-testid={`week-card-${weekCfg.week}`}
-                  disabled={!playable}
-                  onClick={() => handleSelectWeek(weekCfg.week)}
-                  className={[
-                    'nm-home-week-card',
-                    isCleared ? 'nm-home-week-card--cleared' : '',
-                    selected ? 'nm-home-week-card--selected' : '',
-                    !playable ? 'nm-home-week-card--locked' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                >
-                  <div className="nm-home-week-num">
-                    <small>WEEK</small>
-                    <span>{weekCfg.week}</span>
-                  </div>
-
-                  <div className="nm-home-week-info">
-                    <div className="nm-home-week-title-row">
-                      <span className="nm-home-week-title">{weekCfg.title}</span>
-                      {selected && (
-                        <span className="nm-home-tag nm-home-tag--selected">已选中</span>
-                      )}
-                      {isRecommended ? (
-                        <span className="nm-home-tag nm-home-tag--rec">推荐</span>
-                      ) : weekCfg.highlightTag ? (
-                        <span className="nm-home-tag">{weekCfg.highlightTag}</span>
-                      ) : null}
-                    </div>
-                    <span className="nm-home-week-sub">
-                      {!playable
-                        ? `先通关第 ${weekCfg.week - 1} 周后解锁`
-                        : (weekCfg.subtitle ?? '点击选中后开始出摊')}
+          <div className="nm-home-week-list" style={{ marginTop: 10 }}>
+            {groupedPhases.map((group) => (
+              <div
+                key={group.key}
+                ref={(node) => {
+                  phaseSectionRefs.current[group.key] = node;
+                }}
+                className="nm-home-phase-group"
+                data-testid={`home-phase-group-${group.key}`}
+              >
+                <div className="nm-home-phase-header">
+                  <div className="nm-home-phase-title-wrap">
+                    <span className="nm-home-phase-badge">
+                      W{group.minWeek}~W{group.maxWeek}
                     </span>
+                    <span className="nm-home-phase-name">{group.label}</span>
                   </div>
+                  <span className="nm-home-phase-desc">{group.desc}</span>
+                </div>
 
-                  <div className="nm-home-week-score">
-                    <MiniStars earned={earnedStars} max={weekCfg.maxStars ?? 3} />
-                    <span
+                {group.weeks.map((weekCfg) => {
+                  const rec = getWeekRecord(progress, weekCfg.week);
+                  const earnedStars: StarRating = rec?.cleared ? rec.bestStars : 0;
+                  const bestScore = rec?.bestScore ?? 0;
+                  const playable = isWeekPlayable(weekCfg.week);
+                  const selected = effectiveSelectedWeek === weekCfg.week;
+                  const isCleared = Boolean(rec?.cleared);
+                  const isRecommended = weekCfg.week === recommendedWeek && !isCleared;
+
+                  return (
+                    <button
+                      key={weekCfg.week}
+                      type="button"
+                      data-testid={`week-card-${weekCfg.week}`}
+                      disabled={!playable}
+                      onClick={() => handleSelectWeek(weekCfg.week)}
                       className={[
-                        'nm-home-best-score',
-                        rec?.cleared ? 'nm-home-best-score--cleared' : '',
+                        'nm-home-week-card',
+                        isCleared ? 'nm-home-week-card--cleared' : '',
+                        selected ? 'nm-home-week-card--selected' : '',
+                        !playable ? 'nm-home-week-card--locked' : '',
                       ]
                         .filter(Boolean)
                         .join(' ')}
                     >
-                      {rec?.cleared ? `口碑 ${bestScore}` : '待出摊'}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                      <div className="nm-home-week-num">
+                        <small>WEEK</small>
+                        <span>{weekCfg.week}</span>
+                      </div>
 
-        {/* 第 11~20 周灰色预告入口 */}
-        <section className="nm-home-preview-box" aria-label="第二阶段下半程预告">
-          <div className="nm-home-preview-banner">
-            <h2 className="nm-home-section-title" style={{ fontSize: 12, color: '#aeb6d8' }}>
-              第 11~20 周 · 巅峰夜市嘉年华
-            </h2>
-            <span className="nm-home-preview-badge">第二阶段下半程 · 敬请期待</span>
-          </div>
+                      <div className="nm-home-week-info">
+                        <div className="nm-home-week-title-row">
+                          <span className="nm-home-week-title">{weekCfg.title}</span>
+                          {selected && (
+                            <span className="nm-home-tag nm-home-tag--selected">已选中</span>
+                          )}
+                          {isRecommended ? (
+                            <span className="nm-home-tag nm-home-tag--rec">推荐</span>
+                          ) : weekCfg.highlightTag ? (
+                            <span className="nm-home-tag">{weekCfg.highlightTag}</span>
+                          ) : null}
+                        </div>
+                        <span className="nm-home-week-sub">
+                          {!playable
+                            ? `先通关第 ${weekCfg.week - 1} 周（≥1★）后解锁`
+                            : (weekCfg.subtitle ?? '点击选中后开始出摊')}
+                        </span>
+                      </div>
 
-          <div className="nm-home-preview-grid">
-            {PHASE2_WEEK_PREVIEWS.map((item) => (
-              <div
-                key={item.week}
-                className={[
-                  'nm-home-preview-item',
-                  item.milestone ? 'nm-home-preview-item--milestone' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-disabled="true"
-              >
-                <span className="nm-home-preview-week">W{item.week}</span>
-                <span className="nm-home-preview-tag">{item.tag}</span>
+                      <div className="nm-home-week-score">
+                        <MiniStars earned={earnedStars} max={weekCfg.maxStars ?? 3} />
+                        <span
+                          className={[
+                            'nm-home-best-score',
+                            rec?.cleared ? 'nm-home-best-score--cleared' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                        >
+                          {!playable
+                            ? '🔒 未解锁'
+                            : rec?.cleared
+                              ? `口碑 ${bestScore}`
+                              : '待出摊'}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             ))}
           </div>
@@ -1085,6 +1283,22 @@ export function HomeView({
             <span className="nm-home-codex-pill" data-testid="home-codex-count">
               {unlockedImplementedCount}/{totalImplementedFoods}
             </span>
+          </button>
+
+          <button
+            type="button"
+            className="nm-home-action-btn nm-home-action-btn--share"
+            data-testid="home-share-btn"
+            disabled={!onOpenShareCard}
+            onClick={() => {
+              if (!onOpenShareCard) return;
+              soundEngine.unlock();
+              soundEngine.playClick();
+              onOpenShareCard();
+            }}
+          >
+            <span aria-hidden="true">📸</span>
+            <span>营业战报</span>
           </button>
 
           <button

@@ -2,6 +2,7 @@ import { useId, type CSSProperties } from 'react';
 import {
   BLOGGER_AVATAR_IMAGE,
   DELIVERY_AVATAR_IMAGE,
+  DRUNK_AVATAR_IMAGE,
   FOODIE_AVATAR_IMAGE,
   NORMAL_AVATAR_IMAGES,
 } from '../assets/foods/stallsAndAvatars';
@@ -119,8 +120,8 @@ function FallbackMoodFace({ mood, mustache = false }: { mood: CustomerMood; must
 
 /**
  * 搞怪可爱的夜宵食客与特殊彩蛋食客头像组件。
- * - 4 款普通食客 + 外卖小哥 + 深夜大胃王 + 探店美食博主均采用 gflow-cli 手绘高精 WebP 肖像，配合动态表情状态环、情绪角标与动效；
- * - 微醺拼单大哥（W14 解锁）保留精致矢量占位。
+ * - 4 款普通食客 + 外卖小哥 + 深夜大胃王 + 探店美食博主 + 微醺拼单大哥均优先采用高精 WebP 肖像，配合动态表情状态环、情绪角标与动效；
+ * - 若特定肖像暂未加载或为 undefined，自动保留精致矢量头像作安全降级。
  */
 export function CustomerAvatar({
   type,
@@ -144,7 +145,9 @@ export function CustomerAvatar({
           ? FOODIE_AVATAR_IMAGE
           : type === 'blogger'
             ? BLOGGER_AVATAR_IMAGE
-            : undefined;
+            : type === 'drunk'
+              ? DRUNK_AVATAR_IMAGE
+              : undefined;
 
   const ringColor =
     mood === 'urgent'
@@ -157,7 +160,9 @@ export function CustomerAvatar({
             ? '#FF8A3D'
             : type === 'blogger'
               ? '#FF76A4'
-              : '#FFF8EB';
+              : type === 'drunk'
+                ? '#FFC14D'
+                : '#FFF8EB';
 
   const moodClass =
     mood === 'urgent' ? 'nm-avatar-urgent' : mood === 'happy' ? 'nm-avatar-happy' : '';
@@ -300,6 +305,25 @@ export function CustomerAvatar({
             <rect x="-5.8" y="-3.4" width="11.6" height="8" rx="2" fill="#FFF8EB" stroke={INK} strokeWidth="1.2" />
             <path d="M-2.6 -3.4 L-1.5 -5.4 H1.5 L2.6 -3.4 Z" fill="#FFF8EB" stroke={INK} strokeWidth="1.1" />
             <circle cx="0" cy="0.6" r="2.3" fill="#FF5E7E" stroke={INK} strokeWidth="1" />
+          </g>
+        )}
+
+        {/* 微醺拼单大哥专属右上琥珀酒杯角标 */}
+        {type === 'drunk' && (
+          <g transform="translate(82, 18)">
+            <circle r="11.5" fill="#FFC14D" stroke={INK} strokeWidth="2.2" />
+            <path
+              d="M-4.2 -5.2 H4.2 L3.4 -0.4 C3.0 1.9 1.6 3.0 0 3.0 C-1.6 3.0 -3.0 1.9 -3.4 -0.4 Z"
+              fill="#FFF8EB"
+              stroke={INK}
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M-3.1 -1.8 H3.1 L2.7 -0.3 C2.4 1.3 1.3 2.2 0 2.2 C-1.3 2.2 -2.4 1.3 -2.7 -0.3 Z"
+              fill="#E86F2C"
+            />
+            <path d="M0 3.0 V6.2 M-3.2 6.2 H3.2" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
           </g>
         )}
 

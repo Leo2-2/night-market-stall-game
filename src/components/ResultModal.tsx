@@ -23,7 +23,7 @@ export interface ResultModalProps {
   servedCustomers?: number;
   totalCustomers?: number;
   currentScore?: number;
-  /** 是否有可继续的下一周（W1~W9 为 true，W10 为 false） */
+  /** 是否有可继续的下一周（W1~W19 为 true，W20 为 false） */
   hasNextWeek?: boolean;
   /** 下一周编号（默认 week + 1） */
   nextWeek?: number;
@@ -36,6 +36,8 @@ export interface ResultModalProps {
   onBackHome: () => void;
   /** 可选：点击查看升级庆典弹窗 */
   onViewUpgrade?: () => void;
+  /** 可选：打开营业战报分享卡 */
+  onOpenShareCard?: () => void;
 }
 
 const RESULT_STYLES = `
@@ -314,6 +316,11 @@ const RESULT_STYLES = `
   box-shadow: 0 3px 10px rgba(255, 183, 77, 0.35);
 }
 
+.nm-result-finale-pill--grand {
+  background: linear-gradient(135deg, #fff3a1 0%, #ffd54f 52%, #ff8a3d 100%);
+  box-shadow: 0 0 18px rgba(255, 213, 79, 0.55);
+}
+
 .nm-result-unlock-box {
   padding: 10px 12px;
   border-radius: 14px;
@@ -470,6 +477,25 @@ const RESULT_STYLES = `
 .nm-result-btn-secondary:active {
   transform: scale(0.97);
 }
+
+.nm-result-btn-share {
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(77, 208, 225, 0.45);
+  background: linear-gradient(135deg, rgba(77, 208, 225, 0.2), rgba(255, 183, 77, 0.16));
+  color: #e6fcff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.nm-result-btn-share:active {
+  transform: scale(0.98);
+}
 `;
 
 function getVictoryTitle(stars: 1 | 2 | 3): string {
@@ -501,6 +527,7 @@ export function ResultModal({
   onRetry,
   onBackHome,
   onViewUpgrade,
+  onOpenShareCard,
 }: ResultModalProps) {
   if (!open) return null;
 
@@ -625,7 +652,8 @@ export function ResultModal({
 
   const upgradedStallName =
     stallUpgraded && newStallLevel ? getStallConfig(newStallLevel).name : undefined;
-  const isPhase2Half1Finale = !hasNextWeek && week >= 10;
+  const isW20GrandSlam = !hasNextWeek && week >= 20;
+  const isPhase2Half1Finale = !hasNextWeek && week >= 10 && week < 20;
 
   return (
     <div className="nm-result-overlay" role="dialog" aria-modal="true" aria-labelledby="nm-result-win-title">
@@ -633,6 +661,14 @@ export function ResultModal({
       <div className="nm-result-card nm-anim-pop-in">
         <div className="nm-result-header">
           <span className="nm-result-week-pill">{label}</span>
+          {isW20GrandSlam && (
+            <span
+              className="nm-result-finale-pill nm-result-finale-pill--grand"
+              data-testid="result-w20-grand-slam"
+            >
+              🏆 W1~W20 全城夜市嘉年华 · 大满贯达成！
+            </span>
+          )}
           {isPhase2Half1Finale && (
             <span className="nm-result-finale-pill">🎊 W1~W10 全十周制霸达成！</span>
           )}
@@ -734,6 +770,7 @@ export function ResultModal({
                   <span>🛵 外卖小哥 +150</span>
                   {week >= 6 && <span>🍖 大胃王 +180</span>}
                   {week >= 10 && <span>📸 探店博主 +200</span>}
+                  {week >= 14 && <span>🍺 微醺大哥 +140</span>}
                 </div>
               )}
             </div>
@@ -833,7 +870,11 @@ export function ResultModal({
                   onBackHome();
                 }}
               >
-                {isPhase2Half1Finale ? 'W1~W10 完美收官 · 返回主界面' : '回主界面'}
+                {isW20GrandSlam
+                  ? 'W1~W20 完美收官 · 返回主界面'
+                  : isPhase2Half1Finale
+                    ? 'W1~W10 完美收官 · 返回主界面'
+                    : '回主界面'}
               </button>
               <button
                 type="button"
@@ -847,6 +888,20 @@ export function ResultModal({
                 {breakdown.stars === 3 ? '再刷口碑' : '重玩冲三星'}
               </button>
             </>
+          )}
+          {onOpenShareCard && (
+            <button
+              type="button"
+              className="nm-result-btn-share"
+              data-testid="result-share-btn"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenShareCard();
+              }}
+            >
+              <span aria-hidden="true">📸</span>
+              <span>生成营业战报</span>
+            </button>
           )}
         </div>
       </div>

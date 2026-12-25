@@ -10,6 +10,7 @@ import type {
   TraySlot,
   UndoSnapshot,
 } from '../types/game';
+import { getFoodMeta } from '../data/foodsMeta';
 import {
   BOARD_LOGICAL_HEIGHT,
   BOARD_LOGICAL_WIDTH,
@@ -440,13 +441,19 @@ function completeCustomerSlot(
   completedDelta: number;
   scoreDelta: number;
   enteredCustomer: CustomerOrder | null;
+  extraTriggeredCustomer: CustomerOrder | null;
 } {
   const customer = activeCustomers[slotIndex];
   if (!customer) {
-    return { completedDelta: 0, scoreDelta: 0, enteredCustomer: null };
+    return {
+      completedDelta: 0,
+      scoreDelta: 0,
+      enteredCustomer: null,
+      extraTriggeredCustomer: null,
+    };
   }
 
-  // 预留第二阶段「微醺拼单大哥」追单机制
+  // 「微醺拼单大哥」追单机制：吃完前 2 样后追加 1 样加分小菜并切换台词，不立刻结账离场
   if (
     customer.type === 'drunk' &&
     customer.extraItemOnFinish &&
@@ -455,6 +462,9 @@ function completeCustomerSlot(
     const updated = cloneOrder(customer);
     updated.extraItemTriggered = true;
     updated.items.push({ foodId: customer.extraItemOnFinish, fulfilled: false });
+    updated.line =
+      updated.extraLine ??
+      `太爽了！老板，顺手再给哥加个${getFoodMeta(customer.extraItemOnFinish)?.shortName ?? customer.extraItemOnFinish}！`;
     activeCustomers[slotIndex] = updated;
     events.push({
       type: 'customer_extra_item',
@@ -462,7 +472,12 @@ function completeCustomerSlot(
       slotIndex,
       foodId: customer.extraItemOnFinish,
     });
-    return { completedDelta: 0, scoreDelta: 0, enteredCustomer: null };
+    return {
+      completedDelta: 0,
+      scoreDelta: 0,
+      enteredCustomer: null,
+      extraTriggeredCustomer: updated,
+    };
   }
 
   const dwellMs = Math.max(0, elapsedMs - customer.enteredAtMs);
@@ -499,11 +514,21 @@ function completeCustomerSlot(
       customerType: entered.type,
       slotIndex,
     });
-    return { completedDelta: 1, scoreDelta: reputationGained, enteredCustomer: entered };
+    return {
+      completedDelta: 1,
+      scoreDelta: reputationGained,
+      enteredCustomer: entered,
+      extraTriggeredCustomer: null,
+    };
   }
 
   activeCustomers[slotIndex] = null;
-  return { completedDelta: 1, scoreDelta: reputationGained, enteredCustomer: null };
+  return {
+    completedDelta: 1,
+    scoreDelta: reputationGained,
+    enteredCustomer: null,
+    extraTriggeredCustomer: null,
+  };
 }
 
 /**
@@ -671,7 +696,8 @@ function runChainRescue(
       );
       completedDelta += settled.completedDelta;
       scoreDelta += settled.scoreDelta;
-      currentGroupCustomerUid = settled.enteredCustomer?.uid ?? null;
+      currentGroupCustomerUid =
+        settled.enteredCustomer?.uid ?? settled.extraTriggeredCustomer?.uid ?? null;
       currentGroupInsertIdx = events.length;
     }
   }
@@ -816,7 +842,9 @@ function handleClickTile(
       completedCustomerCount += settled.completedDelta;
       score += settled.scoreDelta;
 
-      if (settled.enteredCustomer) {
+      const chainTriggerCustomer =
+        settled.enteredCustomer ?? settled.extraTriggeredCustomer;
+      if (chainTriggerCustomer) {
         const chainResult = runChainRescue(
           tiles,
           traySlots,
@@ -827,7 +855,7 @@ function handleClickTile(
           scoreDetails,
           servedCountsByFood,
           events,
-          settled.enteredCustomer.uid
+          chainTriggerCustomer.uid
         );
         combo = chainResult.combo;
         maxCombo = Math.max(maxCombo, chainResult.maxComboDelta);

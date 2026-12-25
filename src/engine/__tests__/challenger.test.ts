@@ -25,7 +25,7 @@ import {
 } from '../occlusion';
 import { SPECIAL_CUSTOMER_BONUS, calcBenchmarkScore, calcStarThresholds } from '../scoring';
 import { generateWeekLevel, verifyLevelBalance } from '../levelGenerator';
-import { solveLevel, verifySolution } from '../solver';
+import { buildStateKey, solveLevel, verifySolution } from '../solver';
 import {
   getRecommendedWeek,
   recordWeekClear,
@@ -115,8 +115,8 @@ function countFoods(tiles: readonly FoodTile[]): Record<string, number> {
 }
 
 describe('Gate 2 Challenger：shuffle 连续压测与边界不变量', () => {
-  it('W4~W10 连续 20 次颠勺洗牌：严格保持 board 数量、foodId 多重集、uid/layer 不变、安全边框与同层零重叠', () => {
-    for (const week of [4, 5, 6, 7, 8, 9, 10]) {
+  it('W4~W20 连续 20 次颠勺洗牌：严格保持 board 数量、foodId 多重集、uid/layer 不变、安全边框与同层零重叠', () => {
+    for (const week of Array.from({ length: 17 }, (_, i) => i + 4)) {
       const level = generateWeekLevel(week);
       let state = createGameStateFromLevel({
         ...level,
@@ -462,20 +462,121 @@ describe('Gate 2 Challenger：3 路优先级竞争与 [③, ②, ①] 逆序空�
       'suanmeitang',
     ]);
   });
+
+  it('drunk + blogger + delivery + foodie 四路并存竞争，且 solver buildStateKey 区分 E0/E1 杜绝哈希误撞', () => {
+    const delivery = makeCustomer('deliv4', ['yanshuimaodou', 'bingpijiu'], {
+      type: 'delivery',
+      bonusTimerSec: 18,
+      enteredAtMs: 0,
+    });
+    const drunkTriggered = makeCustomer('drunk4', ['yangrouchuan', 'bingpijiu'], {
+      type: 'drunk',
+      avatarId: 'drunk_1',
+      extraItemOnFinish: 'yanshuimaodou',
+      extraItemTriggered: true,
+    });
+    drunkTriggered.items[0].fulfilled = true;
+    drunkTriggered.items[1].fulfilled = true;
+    drunkTriggered.items.push({ foodId: 'yanshuimaodou', fulfilled: false }); // 只剩追单 1 样
+
+    const blogger = makeCustomer('blogger4', ['kaoqiezi', 'yanshuimaodou', 'paihuanggua'], {
+      type: 'blogger',
+      orderedStrict: true,
+      strictOrderBroken: false,
+    });
+    blogger.items[0].fulfilled = true; // 下一道 ② 是 yanshuimaodou，剩 2 样
+
+    const foodie = makeCustomer('foodie4', ['yanshuimaodou', 'guobaorou', 'luyabo', 'chaohefen'], {
+      type: 'foodie',
+    });
+
+    // 1. 计时中外卖小哥 > 已追单剩1样微醺大哥 > 博主 > 大胃王
+    expect(
+      findTargetCustomerForFood([foodie, blogger, drunkTriggered, delivery], 'yanshuimaodou', 4000)
+        ?.customer.uid
+    ).toBe('deliv4');
+
+    // 2. 外卖小哥超时后：只剩追单 1 样的微醺大哥（remainingItems=1）优先于博主（2）与大胃王（4）
+    const expiredDeliv = { ...delivery, bonusExpired: true };
+    expect(
+      findTargetCustomerForFood(
+        [foodie, blogger, drunkTriggered, expiredDeliv],
+        'yanshuimaodou',
+        19_000
+      )?.customer.uid
+    ).toBe('drunk4');
+
+    // 3. 若微醺大哥未追单还剩 2 样，而博主 ① 已完成只差 ②（还剩 2 样）：博主 matchesStrictNext 优先
+    const drunkFresh = makeCustomer('drunk_fresh', ['yanshuimaodou', 'bingpijiu'], {
+      type: 'drunk',
+      extraItemOnFinish: 'luyabo',
+      extraItemTriggered: false,
+    });
+    expect(
+      findTargetCustomerForFood([drunkFresh, blogger], 'yanshuimaodou', 19_000)?.customer.uid
+    ).toBe('blogger4');
+
+    // 4. buildStateKey 必须区分同一 drunk 顾客「初始缺菜 X (E0)」与「追单后缺菜 X (E1)」
+    const levelE0 = makeLevel(
+      [makeTile('x1', 'yanshuimaodou', 1, 20, 30)],
+      [
+        makeCustomer('drunk_hash', ['yangrouchuan', 'yanshuimaodou'], {
+          type: 'drunk',
+          extraItemOnFinish: 'yanshuimaodou',
+          extraItemTriggered: false,
+        }),
+      ],
+      { activeCustomerSlots: 1, baseTrayCount: 4 }
+    );
+    const stateE0 = createGameStateFromLevel(levelE0);
+    stateE0.activeCustomers[0]!.items[0].fulfilled = true; // 仅缺 yanshuimaodou，E0
+
+    const stateE1 = createGameStateFromLevel(levelE0);
+    stateE1.activeCustomers[0]!.items[0].fulfilled = true;
+    stateE1.activeCustomers[0]!.items[1].fulfilled = true;
+    stateE1.activeCustomers[0]!.extraItemTriggered = true;
+    stateE1.activeCustomers[0]!.items.push({ foodId: 'yanshuimaodou', fulfilled: false }); // 仅缺 yanshuimaodou，E1
+
+    const keyE0 = buildStateKey(stateE0);
+    const keyE1 = buildStateKey(stateE1);
+    expect(keyE0).not.toBe(keyE1);
+    expect(keyE0).toContain('drunk_hash:E0:yanshuimaodou');
+    expect(keyE1).toContain('drunk_hash:E1:yanshuimaodou');
+
+    // 5. 求解器可在「初始含 X 且追单也是 X」的情况下完整求解通过
+    const trickyDrunkLevel = makeLevel(
+      [
+        makeTile('tk1', 'yangrouchuan', 1, 20, 30),
+        makeTile('tk2', 'yanshuimaodou', 1, 45, 30),
+        makeTile('tk3', 'yanshuimaodou', 1, 70, 30),
+      ],
+      [
+        makeCustomer('drunk_solve', ['yangrouchuan', 'yanshuimaodou'], {
+          type: 'drunk',
+          extraItemOnFinish: 'yanshuimaodou',
+          extraItemTriggered: false,
+        }),
+      ],
+      { activeCustomerSlots: 1, baseTrayCount: 4 }
+    );
+    const trickySolved = solveLevel(trickyDrunkLevel);
+    expect(trickySolved.solved).toBe(true);
+    expect(verifySolution(trickyDrunkLevel, trickySolved.moves).valid).toBe(true);
+  });
 });
 
-describe('Gate 2 Challenger：17 道图鉴、W1~W10 关卡与 Phase 1 存档向后兼容', () => {
-  it('17 道菜与 W1~W10 解锁映射、全盘配平、确定性与零道具可解稳定成立', () => {
-    expect(IMPLEMENTED_FOOD_IDS.length).toBe(17);
+describe('Gate 2 Challenger：24 道图鉴、W1~W20 关卡与 Phase 1 存档向后兼容', () => {
+  it('24 道菜与 W1~W20 解锁映射、全盘配平、确定性与零道具可解稳定成立', () => {
+    expect(IMPLEMENTED_FOOD_IDS.length).toBe(24);
     const unlockedAcrossWeeks = new Set<FoodId>();
-    for (let w = 1; w <= 10; w += 1) {
+    for (let w = 1; w <= 20; w += 1) {
       for (const f of getFoodsUnlockedAtWeek(w)) {
         unlockedAcrossWeeks.add(f.id);
       }
     }
-    expect(unlockedAcrossWeeks.size).toBe(17);
+    expect(unlockedAcrossWeeks.size).toBe(24);
 
-    for (let w = 1; w <= 10; w += 1) {
+    for (let w = 1; w <= 20; w += 1) {
       const l1 = generateWeekLevel(w);
       const l2 = generateWeekLevel(w);
       expect(l1).toEqual(l2);
@@ -555,7 +656,17 @@ describe('Gate 2 Challenger：17 道图鉴、W1~W10 关卡与 Phase 1 存档向�
     expect(w10.newStallLevel).toBe(5);
     expect(w10.stallUpgraded).toBe(true);
     expect(w10.progress.unlockedFoods.length).toBe(17);
-    expect(getRecommendedWeek(w10.progress)).toBe(10);
+    expect(getRecommendedWeek(w10.progress, 10)).toBe(10);
+    expect(getRecommendedWeek(w10.progress, 20)).toBe(11);
+
+    // 继续通关 W11~W20，集齐全部 24 道小吃且推荐周到达第 20 周
+    for (let w = 11; w <= 19; w += 1) {
+      recordWeekClear({ week: w, stars: 3, score: 12000 + w * 200 });
+    }
+    const w20 = recordWeekClear({ week: 20, stars: 3, score: 18500 });
+    expect(w20.progress.totalStars).toBe(60);
+    expect(w20.progress.unlockedFoods.length).toBe(24);
+    expect(getRecommendedWeek(w20.progress, 20)).toBe(20);
 
     resetProgress();
   });

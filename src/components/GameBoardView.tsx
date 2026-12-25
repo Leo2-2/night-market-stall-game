@@ -381,6 +381,12 @@ const BOARD_STYLES = `
   box-shadow: 0 3px 0 #5c2238, 0 0 12px rgba(255, 118, 164, 0.4);
 }
 
+.nm-gb-comic-bubble--drunk {
+  background: #fff6df;
+  border-color: #7a4112;
+  box-shadow: 0 3px 0 #7a4112, 0 0 14px rgba(255, 193, 77, 0.5);
+}
+
 .nm-gb-comic-text {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -431,6 +437,14 @@ const BOARD_STYLES = `
   border-top-color: #fff4f8;
 }
 
+.nm-gb-comic-bubble--drunk .nm-gb-comic-tail-border {
+  border-top-color: #7a4112;
+}
+
+.nm-gb-comic-bubble--drunk .nm-gb-comic-tail-fill {
+  border-top-color: #fff6df;
+}
+
 .nm-gb-bubble-badge {
   position: absolute;
   top: -10px;
@@ -460,6 +474,19 @@ const BOARD_STYLES = `
 .nm-gb-bubble-badge--blogger {
   background: linear-gradient(135deg, #ff9ec2, #ff6b9d);
   color: #2b0e1a;
+}
+
+.nm-gb-bubble-badge--drunk {
+  background: linear-gradient(135deg, #ffe39b, #ffc14d);
+  color: #421f04;
+  border-color: #7a4112;
+}
+
+.nm-gb-bubble-badge--drunk-extra {
+  background: linear-gradient(135deg, #ffbd59, #ff8533);
+  color: #2e1102;
+  border-color: #7a4112;
+  box-shadow: 0 0 8px rgba(255, 165, 64, 0.62), 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .nm-gb-bubble-badge--broken {
@@ -1868,13 +1895,57 @@ export function GameBoardView({
         });
       }
 
-      // 4. 食客结账离场口碑飘字与特殊食客音效（与 playCustomerComplete 去重，不叠播）
+      // 4. 微醺拼单大哥追单演出（播放酒杯碰响 + 卡片果冻弹跳 + 惊喜飘字）
+      const extraItemEvents = events.filter(
+        (e): e is Extract<(typeof events)[number], { type: 'customer_extra_item' }> =>
+          e.type === 'customer_extra_item'
+      );
+      const extraCustomerUids = new Set<string>();
+      extraItemEvents.forEach((evt, idx) => {
+        extraCustomerUids.add(evt.customerUid);
+        const evtIndex = events.indexOf(evt);
+        let preLandingMs = 205 + idx * 120;
+        for (let i = evtIndex - 1; i >= 0; i -= 1) {
+          const prevEvt = events[i];
+          if (prevEvt.type === 'tile_to_customer' && prevEvt.customerUid === evt.customerUid) {
+            if (prevEvt.isChain) {
+              const chainIdx = chainEvents.indexOf(prevEvt);
+              preLandingMs = 190 + Math.max(0, chainIdx) * 120 + 215;
+            } else {
+              preLandingMs = 205;
+            }
+            break;
+          }
+        }
+        const cPt = coords.customerCardPoints.get(evt.slotIndex) ?? {
+          x: window.innerWidth / 2,
+          y: 120,
+        };
+        scheduleFx(() => {
+          soundEngine.playDrunkExtra();
+          triggerJelly(`cust_card_${evt.slotIndex}`);
+        }, preLandingMs);
+        flyLayerRef.current?.spawnToast({
+          text: '老板再来一份！',
+          subText: '微醺追单 · 补齐 +140',
+          x: cPt.x,
+          y: Math.max(76, cPt.y - 28),
+          tone: 'special',
+          delayMs: preLandingMs,
+          durationMs: 1240,
+        });
+        maxFlyEndMs = Math.max(maxFlyEndMs, preLandingMs + 260);
+      });
+
+      // 5. 食客结账离场口碑飘字与特殊食客音效（与 playCustomerComplete 去重，不叠播）
       const completedEvents = events.filter(
         (e): e is Extract<(typeof events)[number], { type: 'customer_completed' }> =>
           e.type === 'customer_completed'
       );
       completedEvents.forEach((evt, idx) => {
-        const delayMs = 240 + idx * 140 + (chainEvents.length > 0 && idx > 0 ? 180 : 0);
+        const extraOffset = extraCustomerUids.has(evt.customerUid) ? 240 : 0;
+        const delayMs =
+          240 + idx * 140 + (chainEvents.length > 0 && idx > 0 ? 180 : 0) + extraOffset;
         const cPt = coords.customerCardPoints.get(evt.slotIndex) ?? {
           x: window.innerWidth / 2,
           y: 120,
@@ -1886,6 +1957,7 @@ export function GameBoardView({
           if (evt.customerType === 'delivery') subParts.push(`准时达+${evt.specialBonus}`);
           else if (evt.customerType === 'foodie') subParts.push(`大胃王+${evt.specialBonus}`);
           else if (evt.customerType === 'blogger') subParts.push(`完美顺序+${evt.specialBonus}`);
+          else if (evt.customerType === 'drunk') subParts.push(`微醺 +${evt.specialBonus}`);
           else subParts.push(`彩蛋+${evt.specialBonus}`);
         }
 
@@ -1894,6 +1966,8 @@ export function GameBoardView({
             soundEngine.playFoodieComplete();
           } else if (evt.customerType === 'blogger' && evt.specialBonus > 0) {
             soundEngine.playBloggerPerfect();
+          } else if (evt.customerType === 'drunk') {
+            soundEngine.playDrunkComplete();
           } else {
             soundEngine.playCustomerComplete();
           }
@@ -1908,9 +1982,10 @@ export function GameBoardView({
           delayMs,
           durationMs: evt.specialBonus > 0 ? 1280 : 980,
         });
+        maxFlyEndMs = Math.max(maxFlyEndMs, delayMs + 220);
       });
 
-      // 5. 通关 / 爆盘失败（留出最后一道飞菜落位收尾时间）
+      // 6. 通关 / 爆盘失败（留出最后一道飞菜落位收尾时间）
       if (nextState.status === 'won' && settledSessionRef.current !== sessionKey) {
         settledSessionRef.current = sessionKey;
         setCelebrateBackdrop(true);
@@ -2311,6 +2386,7 @@ export function GameBoardView({
     const cardJelly = Boolean(jellyPulses[`cust_card_${slotIndex}`]);
 
     const isBlogger = customer.type === 'blogger';
+    const isDrunk = customer.type === 'drunk';
     const isBloggerStrictActive =
       isBlogger && Boolean(customer.orderedStrict) && !customer.strictOrderBroken;
     const nextStrictItemIdx = isBloggerStrictActive
@@ -2345,6 +2421,7 @@ export function GameBoardView({
         data-customer-type={customer.type}
         data-delivery-expired={customer.bonusExpired ? 'true' : 'false'}
         data-strict-broken={customer.strictOrderBroken ? 'true' : 'false'}
+        data-extra-triggered={customer.extraItemTriggered ? 'true' : 'false'}
         className={[
           'nm-gb-customer-slot',
           cardJelly ? 'nm-gb-jelly' : '',
@@ -2384,6 +2461,7 @@ export function GameBoardView({
               timedDelivery ? 'nm-gb-comic-bubble--delivery' : '',
               customer.type === 'foodie' ? 'nm-gb-comic-bubble--foodie' : '',
               isBlogger ? 'nm-gb-comic-bubble--blogger' : '',
+              isDrunk ? 'nm-gb-comic-bubble--drunk' : '',
             ]
               .filter(Boolean)
               .join(' ')}
@@ -2414,6 +2492,17 @@ export function GameBoardView({
                 ].join(' ')}
               >
                 {customer.strictOrderBroken ? '已乱序' : '顺序 +200'}
+              </span>
+            ) : isDrunk ? (
+              <span
+                className={[
+                  'nm-gb-bubble-badge',
+                  customer.extraItemTriggered
+                    ? 'nm-gb-bubble-badge--drunk-extra'
+                    : 'nm-gb-bubble-badge--drunk',
+                ].join(' ')}
+              >
+                {customer.extraItemTriggered ? '加菜 +140' : '微醺 +140'}
               </span>
             ) : isAlmostDone ? (
               <span className="nm-gb-bubble-badge">差 1 样换客</span>
@@ -2889,7 +2978,7 @@ export function GameBoardView({
           </div>
         </div>
 
-        {/* 免费夜市绝活工具栏（W1~W3 为双工具，W4~W10 切换为紧凑 4 格工具栏） */}
+        {/* 免费夜市绝活工具栏（W1~W3 为双工具，W4~W20 切换为紧凑 4 格工具栏） */}
         {hasQuadTools ? (
           <>
             <div className="nm-gb-toolbar nm-gb-toolbar--quad" aria-label="夜市绝活工具栏">

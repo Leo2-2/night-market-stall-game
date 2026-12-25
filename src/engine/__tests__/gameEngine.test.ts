@@ -8,6 +8,7 @@ import type {
 import {
   PHASE1_WEEKS_CONFIG,
   PHASE2_HALF1_WEEKS_CONFIG,
+  PHASE2_HALF2_WEEKS_CONFIG,
   WEEKS_CONFIG,
   getWeekConfig,
 } from '../../data/weeksConfig';
@@ -881,6 +882,186 @@ describe('特殊食客：深夜大胃王与探店美食博主', () => {
   });
 });
 
+describe('特殊食客：微醺拼单大哥（drunk）全链路', () => {
+  it('凑齐前2样触发 customer_extra_item、切换台词、空盘已有追单菜立即 runChainRescue、+140 彩蛋与 undo/callNext 兼容', () => {
+    // 场景 1：盘面直接交付前 2 样触发追单，但空盘里早已暂存了第 3 样追单菜 -> 立即连锁飞菜完结并拿 +140！
+    const tiles = [
+      makeTile('t_extra', 'yanshuimaodou', 1, 20, 25),
+      makeTile('t_1', 'yangrouchuan', 1, 45, 25),
+      makeTile('t_2', 'bingpijiu', 1, 70, 25),
+      makeTile('t_next', 'kaolengmian', 1, 45, 50),
+    ];
+    const drunk = makeCustomer('drunk1', ['yangrouchuan', 'bingpijiu'], {
+      type: 'drunk',
+      avatarId: 'drunk_1',
+      displayName: '微醺拼单大哥',
+      line: '先来两样下酒菜！',
+      extraLine: '太爽了！老板，顺手再给哥加个盐水毛豆！',
+      extraItemOnFinish: 'yanshuimaodou',
+      extraItemTriggered: false,
+    });
+    const nextCust = makeCustomer('c_next', ['kaolengmian']);
+
+    let state = createGameStateFromLevel(
+      makeLevel(tiles, [drunk, nextCust], {
+        activeCustomerSlots: 1,
+        baseTrayCount: 4,
+        tools: { undo: 2, addTray: 0, shuffle: 0, callNext: 1 },
+      })
+    );
+
+    // 1. 先将追单菜 yanshuimaodou 存入空盘
+    state = clickTile(state, 't_extra', 500);
+    expect(getOccupiedTrayCount(state.traySlots)).toBe(1);
+
+    // 2. 交付第 1 样，尚未触发追单
+    state = clickTile(state, 't_1', 1000);
+    expect(state.activeCustomers[0]?.extraItemTriggered).toBe(false);
+    expect(state.activeCustomers[0]?.items).toHaveLength(2);
+
+    // 3. 交付第 2 样 -> 触发 customer_extra_item -> 立即 runChainRescue 从空盘飞出 t_extra -> 结账 +140 并进入 c_next！
+    const afterSecond = clickTile(state, 't_2', 2000);
+    expect(afterSecond.completedCustomerCount).toBe(1);
+    expect(getOccupiedTrayCount(afterSecond.traySlots)).toBe(0);
+    expect(afterSecond.activeCustomers[0]?.uid).toBe('c_next');
+    expect(afterSecond.scoreDetails.specialBonus).toBe(SPECIAL_CUSTOMER_BONUS.drunk);
+    expect(SPECIAL_CUSTOMER_BONUS.drunk).toBe(140);
+
+    const extraIdx = afterSecond.lastEvents.findIndex(
+      (e) => e.type === 'customer_extra_item' && e.customerUid === 'drunk1'
+    );
+    const chainStartIdx = afterSecond.lastEvents.findIndex(
+      (e) => e.type === 'chain_started' && e.customerUid === 'drunk1'
+    );
+    const chainFlyIdx = afterSecond.lastEvents.findIndex(
+      (e) => e.type === 'tile_to_customer' && e.isChain && e.foodId === 'yanshuimaodou'
+    );
+    const completedIdx = afterSecond.lastEvents.findIndex(
+      (e) => e.type === 'customer_completed' && e.customerUid === 'drunk1'
+    );
+    expect(extraIdx).toBeGreaterThanOrEqual(0);
+    expect(chainStartIdx).toBeGreaterThan(extraIdx);
+    expect(chainFlyIdx).toBeGreaterThan(chainStartIdx);
+    expect(completedIdx).toBeGreaterThan(chainFlyIdx);
+
+    // 4. undo 完整回滚：drunk1 回到在场（extraItemTriggered=false，2个槽位，原台词），t_extra 仍在空盘
+    const undone = useTool(afterSecond, 'undo');
+    expect(undone.completedCustomerCount).toBe(0);
+    expect(undone.scoreDetails.specialBonus).toBe(0);
+    expect(getOccupiedTrayCount(undone.traySlots)).toBe(1);
+    expect(undone.activeCustomers[0]?.uid).toBe('drunk1');
+    expect(undone.activeCustomers[0]?.extraItemTriggered).toBe(false);
+    expect(undone.activeCustomers[0]?.items).toHaveLength(2);
+    expect(undone.activeCustomers[0]?.line).toBe('先来两样下酒菜！');
+
+    // 场景 2：空盘无追单菜时触发追单 -> 不结账、切换台词、追加第 3 槽位；undo 与 callNext 后不重复追单
+    const plainTiles = [
+      makeTile('p_1', 'yangrouchuan', 1, 20, 25),
+      makeTile('p_2', 'bingpijiu', 1, 45, 25),
+      makeTile('p_extra', 'kaoqiezi', 1, 70, 25),
+      makeTile('p_q', 'kaolengmian', 1, 45, 50),
+    ];
+    const drunkPlain = makeCustomer('drunk_plain', ['yangrouchuan', 'bingpijiu'], {
+      type: 'drunk',
+      avatarId: 'drunk_1',
+      displayName: '微醺拼单大哥',
+      line: '先点两样！',
+      extraItemOnFinish: 'kaoqiezi',
+      extraItemTriggered: false,
+    });
+    let s2 = createGameStateFromLevel(
+      makeLevel(plainTiles, [drunkPlain, makeCustomer('q_wait', ['kaolengmian'])], {
+        activeCustomerSlots: 1,
+        baseTrayCount: 4,
+        tools: { undo: 2, addTray: 0, shuffle: 0, callNext: 1 },
+      })
+    );
+    s2 = clickTile(s2, 'p_1', 1000);
+    s2 = clickTile(s2, 'p_2', 2000);
+
+    expect(s2.completedCustomerCount).toBe(0);
+    expect(s2.activeCustomers[0]?.uid).toBe('drunk_plain');
+    expect(s2.activeCustomers[0]?.extraItemTriggered).toBe(true);
+    expect(s2.activeCustomers[0]?.items).toHaveLength(3);
+    expect(s2.activeCustomers[0]?.items[2]).toEqual({ foodId: 'kaoqiezi', fulfilled: false });
+    expect(s2.activeCustomers[0]?.line).toContain('烤茄子');
+    expect(s2.lastEvents).toContainEqual({
+      type: 'customer_extra_item',
+      customerUid: 'drunk_plain',
+      slotIndex: 0,
+      foodId: 'kaoqiezi',
+    });
+
+    // undo 必须还原 extraItemTriggered / items / line
+    const s2Undo = useTool(s2, 'undo');
+    expect(s2Undo.activeCustomers[0]?.extraItemTriggered).toBe(false);
+    expect(s2Undo.activeCustomers[0]?.items).toHaveLength(2);
+    expect(s2Undo.activeCustomers[0]?.line).toBe('先点两样！');
+
+    // 重新触发追单并用 callNext 退回队尾：保留 extraItemTriggered=true，稍后重回不重复追单
+    let s2Re = clickTile(s2Undo, 'p_2', 2500);
+    s2Re = useTool(s2Re, 'callNext', 'drunk_plain');
+    const queuedDrunk = s2Re.queueCustomers.find((c) => c.uid === 'drunk_plain')!;
+    expect(queuedDrunk.extraItemTriggered).toBe(true);
+    expect(queuedDrunk.items).toHaveLength(3);
+
+    s2Re = clickTile(s2Re, 'p_q', 3500);
+    expect(s2Re.activeCustomers[0]?.uid).toBe('drunk_plain');
+    expect(s2Re.activeCustomers[0]?.extraItemTriggered).toBe(true);
+    s2Re = clickTile(s2Re, 'p_extra', 4500);
+    expect(s2Re.status).toBe('won');
+    expect(s2Re.finalScore?.specialBonus).toBe(140);
+    expect(
+      s2Re.lastEvents.filter((e) => e.type === 'customer_extra_item')
+    ).toHaveLength(0);
+
+    // 场景 3：runChainRescue 内部级联凑齐 drunk 前 2 样触发追单，继续消化空盘第 3 样追单菜
+    const cascadeTiles = [
+      makeTile('c_d1', 'yangrouchuan', 1, 15, 25),
+      makeTile('c_d2', 'bingpijiu', 1, 35, 25),
+      makeTile('c_d3', 'yanshuimaodou', 1, 55, 25),
+      makeTile('c_front', 'kaolengmian', 1, 75, 25),
+    ];
+    let s3 = createGameStateFromLevel(
+      makeLevel(
+        cascadeTiles,
+        [
+          makeCustomer('front_c', ['kaolengmian']),
+          makeCustomer('drunk_cas', ['yangrouchuan', 'bingpijiu'], {
+            type: 'drunk',
+            avatarId: 'drunk_1',
+            extraItemOnFinish: 'yanshuimaodou',
+            extraItemTriggered: false,
+          }),
+        ],
+        {
+          activeCustomerSlots: 1,
+          baseTrayCount: 4,
+          tools: { undo: 0, addTray: 0, shuffle: 0, callNext: 0 },
+        }
+      )
+    );
+    s3 = clickTile(s3, 'c_d1', 500);
+    s3 = clickTile(s3, 'c_d2', 1000);
+    s3 = clickTile(s3, 'c_d3', 1500);
+    s3 = clickTile(s3, 'c_front', 2000);
+
+    expect(s3.status).toBe('won');
+    expect(s3.finalScore?.specialBonus).toBe(140);
+    expect(getOccupiedTrayCount(s3.traySlots)).toBe(0);
+
+    const casExtraIdx = s3.lastEvents.findIndex(
+      (e) => e.type === 'customer_extra_item' && e.customerUid === 'drunk_cas'
+    );
+    const casChainStarts = s3.lastEvents
+      .map((e, idx) => ({ e, idx }))
+      .filter(({ e }) => e.type === 'chain_started');
+    expect(casChainStarts).toHaveLength(2);
+    expect(casChainStarts[0].idx).toBeLessThan(casExtraIdx);
+    expect(casChainStarts[1].idx).toBeGreaterThan(casExtraIdx);
+  });
+});
+
 describe('外卖小哥彩蛋与超时不判负', () => {
   it('18 秒内完成获得 +150 彩蛋奖，超时转普通客绝不判负且无法用撤回卡计时', () => {
     const levelOnTime = makeLevel(
@@ -969,11 +1150,16 @@ describe('口碑与 1~3 星结算公式', () => {
   });
 });
 
-describe('W1~W10 全量关卡生成与零道具求解器验算', () => {
-  it('第 1~10 周配置完整、严格配平、同层无重叠且确定性稳定，零道具 100% 存在通关解', () => {
+describe('W1~W20 全量关卡生成与零道具求解器验算', () => {
+  it('第 1~20 周配置完整、严格配平、同层无重叠且确定性稳定，零道具 100% 存在通关解', () => {
     expect(PHASE1_WEEKS_CONFIG.map((w) => w.week)).toEqual([1, 2, 3]);
     expect(PHASE2_HALF1_WEEKS_CONFIG.map((w) => w.week)).toEqual([4, 5, 6, 7, 8, 9, 10]);
-    expect(WEEKS_CONFIG.map((w) => w.week)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(PHASE2_HALF2_WEEKS_CONFIG.map((w) => w.week)).toEqual([
+      11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    ]);
+    expect(WEEKS_CONFIG.map((w) => w.week)).toEqual(
+      Array.from({ length: 20 }, (_, i) => i + 1)
+    );
 
     const summaryRows: {
       week: number;
@@ -996,7 +1182,7 @@ describe('W1~W10 全量关卡生成与零道具求解器验算', () => {
       nodes: number;
     }[] = [];
 
-    for (const week of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    for (const week of Array.from({ length: 20 }, (_, i) => i + 1)) {
       const cfg = getWeekConfig(week)!;
       const level = generateWeekLevel(week);
       const levelAgain = generateWeekLevel(week);
@@ -1044,9 +1230,9 @@ describe('W1~W10 全量关卡生成与零道具求解器验算', () => {
       } else {
         expect(level.config.activeCustomerSlots).toBe(3);
         expect(level.config.baseTrayCount).toBe(4);
-        expect(distinctFoods.size).toBe(week + 7);
+        expect(distinctFoods.size).toBe(Math.min(24, week + 7));
         expect(topExposed).toBeGreaterThanOrEqual(6);
-        expect(topExposed).toBeLessThanOrEqual(14);
+        expect(topExposed).toBeLessThanOrEqual(16);
         if (cfg.specialCustomers?.delivery) {
           expect(level.customers.filter((c) => c.type === 'delivery').length).toBe(
             cfg.specialCustomers.delivery
@@ -1066,6 +1252,19 @@ describe('W1~W10 全量关卡生成与零道具求解器验算', () => {
                 b.orderedStrict === true &&
                 b.items.length === 3 &&
                 b.items.map((i) => i.orderIndex).join(',') === '1,2,3'
+            )
+          ).toBe(true);
+        }
+        if (cfg.specialCustomers?.drunk) {
+          const drunks = level.customers.filter((c) => c.type === 'drunk');
+          expect(drunks.length).toBe(cfg.specialCustomers.drunk);
+          expect(
+            drunks.every(
+              (d) =>
+                d.avatarId === 'drunk_1' &&
+                d.items.length === 2 &&
+                Boolean(d.extraItemOnFinish) &&
+                d.extraItemTriggered === false
             )
           ).toBe(true);
         }
@@ -1122,8 +1321,8 @@ describe('W1~W10 全量关卡生成与零道具求解器验算', () => {
       });
     }
 
-    // 打印 W1~W10 求解器验算摘要，便于直观核查数值手感
-    console.log('\n=== W1~W10 零道具求解器验算摘要 ===');
+    // 打印 W1~W20 求解器验算摘要，便于直观核查数值手感
+    console.log('\n=== W1~W20 零道具求解器验算摘要 ===');
     for (const row of summaryRows) {
       console.log(
         `W${row.week} (${row.title}) | 菜品:${row.foodKinds} | 食材:${row.totalTiles} | 层数:${row.layers} | 顶层露出:${row.topExposed} | 食客:${row.customers} | 基础空盘:${row.baseTray} | 峰值占用:${row.peakTrayUsed}/${row.baseTray} | 连锁解套:${row.chainRescues}次(单次峰值${row.maxSingleChain}) | 最高连击:${row.maxCombo} | 基准:${row.benchmark} (2★≥${row.star2}, 3★≥${row.star3}) | 模拟得分:${row.simScore}(${row.simStars}★) | 探索节点:${row.nodes}`

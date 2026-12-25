@@ -5,7 +5,7 @@ import type {
   GeneratedLevel,
   WeekLevelConfig,
 } from '../types/game';
-import { PHASE1_FOOD_IDS } from '../data/foodsMeta';
+import { PHASE1_FOOD_IDS, getFoodMeta } from '../data/foodsMeta';
 import { getWeekConfig } from '../data/weeksConfig';
 import {
   BOARD_LOGICAL_HEIGHT,
@@ -58,6 +58,12 @@ const BLOGGER_LINES: readonly string[] = [
   '先拍个开箱，老板按①②③顺序上菜哦~',
 ];
 
+const DRUNK_LINES: readonly string[] = [
+  '今晚不醉不归！先来两样下酒菜垫垫肚子！',
+  '老板手脚麻利点，兄弟这杯酒正热乎着呢！',
+  '夜风一吹就馋这口，先整两道招牌下酒！',
+];
+
 const NORMAL_AVATARS = ['normal_1', 'normal_2', 'normal_3', 'normal_4'] as const;
 
 /** 确定性伪随机数生成器（Mulberry32） */
@@ -101,6 +107,15 @@ export function verifyLevelBalance(level: GeneratedLevel): {
     for (const item of customer.items) {
       orderCounts[item.foodId] = (orderCounts[item.foodId] ?? 0) + 1;
       allFoods.add(item.foodId);
+    }
+    if (
+      customer.type === 'drunk' &&
+      customer.extraItemOnFinish &&
+      !customer.extraItemTriggered
+    ) {
+      orderCounts[customer.extraItemOnFinish] =
+        (orderCounts[customer.extraItemOnFinish] ?? 0) + 1;
+      allFoods.add(customer.extraItemOnFinish);
     }
   }
 
@@ -441,6 +456,47 @@ function buildSlotTemplates(
     return buildOrganicLayerSlots([13, 12, 11, 10, 10, 9, 8, 7], rng);
   }
 
+  // W11~W20 精确层分布（SPEC 2.3）
+  if (totalTiles === 83 && layerCount === 8) {
+    return buildOrganicLayerSlots([13, 12, 12, 11, 10, 9, 9, 7], rng);
+  }
+
+  if (totalTiles === 86 && layerCount === 9) {
+    return buildOrganicLayerSlots([13, 12, 11, 10, 10, 9, 8, 7, 6], rng);
+  }
+
+  if (totalTiles === 89 && layerCount === 9) {
+    return buildOrganicLayerSlots([13, 12, 11, 11, 10, 9, 9, 7, 7], rng);
+  }
+
+  if (totalTiles === 92 && layerCount === 9) {
+    return buildOrganicLayerSlots([13, 12, 12, 11, 10, 10, 9, 8, 7], rng);
+  }
+
+  if (totalTiles === 95 && layerCount === 10) {
+    return buildOrganicLayerSlots([13, 12, 11, 11, 10, 10, 9, 7, 6, 6], rng);
+  }
+
+  if (totalTiles === 98 && layerCount === 10) {
+    return buildOrganicLayerSlots([13, 12, 12, 11, 10, 10, 9, 8, 7, 6], rng);
+  }
+
+  if (totalTiles === 101 && layerCount === 10) {
+    return buildOrganicLayerSlots([13, 12, 12, 11, 11, 10, 9, 8, 8, 7], rng);
+  }
+
+  if (totalTiles === 104 && layerCount === 11) {
+    return buildOrganicLayerSlots([13, 12, 11, 11, 10, 10, 9, 8, 8, 6, 6], rng);
+  }
+
+  if (totalTiles === 107 && layerCount === 11) {
+    return buildOrganicLayerSlots([13, 12, 12, 11, 10, 10, 9, 9, 8, 7, 6], rng);
+  }
+
+  if (totalTiles === 110 && layerCount === 11) {
+    return buildOrganicLayerSlots([13, 12, 12, 11, 11, 10, 9, 9, 8, 8, 7], rng);
+  }
+
   // 通用回退有机散堆分布（按底宽顶窄分配各层数量）
   const counts: number[] = [];
   let remaining = totalTiles;
@@ -469,7 +525,7 @@ function buildCustomerQueue(
 
   // 决定本关食客数量与每人订单样数（W1~W3 保持既有配比；W4+ 严格使用确定性单客规模分配）
   const orderSizes: number[] = [];
-  const slotTypes: ('normal' | 'delivery' | 'foodie' | 'blogger')[] = [];
+  const slotTypes: ('normal' | 'delivery' | 'foodie' | 'blogger' | 'drunk')[] = [];
 
   if (config.week <= 3) {
     if (config.week === 1) {
@@ -530,10 +586,11 @@ function buildCustomerQueue(
       slotTypes.push(deliveryIndices.has(i) ? 'delivery' : 'normal');
     }
   } else {
-    // W4~W10 严格确定性单客规模分配（绝不因 rng() 改变总客数）
+    // W4~W20 严格确定性单客规模分配（绝不因 rng() 改变总客数）
     const deliveryCount = config.specialCustomers?.delivery ?? 0;
     const foodieCount = config.specialCustomers?.foodie ?? 0;
     const bloggerCount = config.specialCustomers?.blogger ?? 0;
+    const drunkCount = config.specialCustomers?.drunk ?? 0;
 
     const foodieSizes: number[] = [];
     let foodieTiles = 0;
@@ -543,13 +600,14 @@ function buildCustomerQueue(
       foodieTiles += sz;
     }
 
-    const specialTiles = deliveryCount * 2 + foodieTiles + bloggerCount * 3;
+    const specialTiles =
+      deliveryCount * 2 + foodieTiles + bloggerCount * 3 + drunkCount * 3;
     const remTiles = Math.max(0, totalTiles - specialTiles);
     const twoNormalCount = remTiles % 3 === 1 ? 2 : remTiles % 3 === 2 ? 1 : 0;
     const threeNormalCount = Math.floor((remTiles - twoNormalCount * 2) / 3);
     const normalCount = threeNormalCount + twoNormalCount;
     const totalCustomers =
-      deliveryCount + foodieCount + bloggerCount + normalCount;
+      deliveryCount + foodieCount + bloggerCount + drunkCount + normalCount;
 
     for (let i = 0; i < totalCustomers; i += 1) {
       slotTypes.push('normal');
@@ -590,6 +648,14 @@ function buildCustomerQueue(
       orderSizes[pos] = 2;
     }
 
+    const drunkRatios =
+      drunkCount === 1 ? [0.38] : drunkCount === 2 ? [0.2, 0.58] : [0.18, 0.48, 0.76];
+    for (let i = 0; i < drunkCount; i += 1) {
+      const pos = claimSlot(Math.floor(totalCustomers * (drunkRatios[i] ?? 0.45)));
+      slotTypes[pos] = 'drunk';
+      orderSizes[pos] = 3;
+    }
+
     // 把 2 样普通食客安插在后半程普通槽位收尾配平
     if (twoNormalCount > 0) {
       const normalIndices: number[] = [];
@@ -619,6 +685,7 @@ function buildCustomerQueue(
   let deliveryLineIdx = 0;
   let foodieLineIdx = 0;
   let bloggerLineIdx = 0;
+  let drunkLineIdx = 0;
 
   for (let cIdx = 0; cIdx < orderSizes.length; cIdx += 1) {
     const size = orderSizes[cIdx];
@@ -716,6 +783,36 @@ function buildCustomerQueue(
         enteredAtMs: 0,
       });
       bloggerLineIdx += 1;
+    } else if (custType === 'drunk') {
+      // 优先让初始 2 样包含下酒硬菜/烤串 + 冰饮/风味菜，第 3 样作为追单 extraItemOnFinish
+      const drinkIdx = picked.findIndex(
+        (id) => getFoodMeta(id)?.category === 'drink'
+      );
+      if (drinkIdx === 2 && picked.length === 3) {
+        const tmp = picked[1];
+        picked[1] = picked[2];
+        picked[2] = tmp;
+      }
+      const initialTwo = picked.slice(0, 2);
+      const extraFood = picked[2] ?? picked[0];
+      const extraShortName = getFoodMeta(extraFood)?.shortName ?? extraFood;
+      const extraLine =
+        drunkLineIdx % 2 === 0
+          ? `太爽了！老板，顺手再给哥加个${extraShortName}！`
+          : `越吃越上头！老板再来一份${extraShortName}拼个单！`;
+      customers.push({
+        uid,
+        type: 'drunk',
+        avatarId: 'drunk_1',
+        displayName: '微醺拼单大哥',
+        line: DRUNK_LINES[drunkLineIdx % DRUNK_LINES.length],
+        extraLine,
+        items: initialTwo.map((foodId) => ({ foodId, fulfilled: false })),
+        extraItemOnFinish: extraFood,
+        extraItemTriggered: false,
+        enteredAtMs: 0,
+      });
+      drunkLineIdx += 1;
     } else {
       customers.push({
         uid,
@@ -772,7 +869,12 @@ function assignFoodsByWindowedLayering(
 
   // 构造带波次权重的全盘需求列表
   const maxCustIdx = Math.max(1, customers.length - 1);
-  const demandEntries: { foodId: FoodId; customerIdx: number; waveScore: number }[] = [];
+  const demandEntries: {
+    foodId: FoodId;
+    customerIdx: number;
+    waveScore: number;
+    isDrunkExtra?: boolean;
+  }[] = [];
 
   customers.forEach((customer, customerIdx) => {
     const waveRatio = customerIdx / maxCustIdx;
@@ -783,6 +885,19 @@ function assignFoodsByWindowedLayering(
         foodId: item.foodId,
         customerIdx,
         waveScore: waveRatio + (rng() - 0.5) * spread,
+      });
+    }
+    if (
+      customer.type === 'drunk' &&
+      customer.extraItemOnFinish &&
+      !customer.extraItemTriggered
+    ) {
+      // 追单菜纳入需求分配并赋予较浅波次权重，使其倾向落在较浅层
+      demandEntries.push({
+        foodId: customer.extraItemOnFinish,
+        customerIdx,
+        waveScore: Math.max(0, waveRatio * 0.48 - 0.12 + (rng() - 0.5) * 0.14),
+        isDrunkExtra: true,
       });
     }
   });
@@ -861,6 +976,35 @@ function assignFoodsByWindowedLayering(
     demandEntries[pos] = demandEntries[midIdx];
     demandEntries[midIdx] = temp;
     swapped += 1;
+  }
+
+  // 保证「微醺大哥」追单菜尽量落在较浅层（不压在底层死角）
+  if (demandEntries.some((entry) => entry.isDrunkExtra)) {
+    const totalLayers = config.layerCount ?? 8;
+    const shallowMinLayer = Math.max(2, Math.ceil(totalLayers * 0.6));
+    for (let rank = 0; rank < demandEntries.length; rank += 1) {
+      const entry = demandEntries[rank];
+      if (!entry.isDrunkExtra) continue;
+      const curSlot = skeletonWithCover[orderedSlotIndices[rank]];
+      if (curSlot.layer >= shallowMinLayer) continue;
+
+      let bestSwapRank = -1;
+      for (let candRank = 0; candRank < demandEntries.length; candRank += 1) {
+        const cand = demandEntries[candRank];
+        if (cand.isDrunkExtra) continue;
+        if (cand.customerIdx < config.activeCustomerSlots) continue;
+        const candSlot = skeletonWithCover[orderedSlotIndices[candRank]];
+        if (candSlot.layer >= shallowMinLayer) {
+          bestSwapRank = candRank;
+          break;
+        }
+      }
+      if (bestSwapRank >= 0) {
+        const temp = demandEntries[rank];
+        demandEntries[rank] = demandEntries[bestSwapRank];
+        demandEntries[bestSwapRank] = temp;
+      }
+    }
   }
 
   // 再确保至少有一位早期食客的最后 1 样菜是被刚放上去的中波次挡路菜直接压住的

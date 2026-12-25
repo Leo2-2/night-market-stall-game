@@ -48,7 +48,7 @@ const AVATAR_ROSTER: readonly {
   { type: 'delivery', avatarId: 'delivery_1', label: '外卖小哥', note: '彩蛋 · W3 解锁' },
   { type: 'foodie', avatarId: 'foodie_1', label: '深夜大胃王', note: '彩蛋 · W6 解锁' },
   { type: 'blogger', avatarId: 'blogger_1', label: '探店美食博主', note: '彩蛋 · W10 解锁' },
-  { type: 'drunk', avatarId: 'drunk_1', label: '微醺大哥', note: '预留 · W14' },
+  { type: 'drunk', avatarId: 'drunk_1', label: '微醺拼单大哥', note: '彩蛋 · W14 解锁' },
 ];
 
 const MOOD_LIST: readonly { mood: CustomerMood; label: string }[] = [
@@ -178,7 +178,7 @@ export function AssetGalleryDev() {
               《夜宵出摊啦！》美术与音效资产预览
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: '#C9CFE8' }}>
-              第二阶段上半程（对话 2）：17 道美食贴纸 · Lv.1~5 全阶手绘摊位 · 7 位食客头像与透明半身立绘 · Web Audio 拟声音效
+              第二阶段完整版：{IMPLEMENTED_FOODS_LIST.length} 道美食贴纸 · Lv.1~5 全阶手绘摊位 · 8 位食客头像与透明半身立绘 · Web Audio 拟声音效
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -191,7 +191,7 @@ export function AssetGalleryDev() {
           </div>
         </header>
 
-        {/* 1. 全部 17 张美食贴纸对比 */}
+        {/* 1. 全部 24 张美食贴纸对比 */}
         <section style={cardStyle}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             <h2 style={{ margin: 0, fontSize: 16, color: '#FFB74D' }}>
@@ -461,7 +461,7 @@ export function AssetGalleryDev() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(228px, 1fr))', gap: 12 }}>
             {AVATAR_ROSTER.map((av) => {
               const standeeUrl = getCustomerStandeeImage(av.type, av.avatarId);
-              const isSpecial = av.type === 'delivery' || av.type === 'foodie' || av.type === 'blogger';
+              const isSpecial = av.type !== 'normal';
               return (
                 <div
                   key={av.avatarId}
@@ -548,6 +548,8 @@ export function AssetGalleryDev() {
               { label: '吆喝叫号', fn: () => soundEngine.playCallNext() },
               { label: '大胃王完单', fn: () => soundEngine.playFoodieComplete() },
               { label: '博主完美打卡', fn: () => soundEngine.playBloggerPerfect() },
+              { label: '微醺追单', fn: () => soundEngine.playDrunkExtra() },
+              { label: '微醺完单', fn: () => soundEngine.playDrunkComplete() },
               { label: '超时转普通', fn: () => soundEngine.playTimerExpired() },
               { label: '通关收银+欢呼', fn: () => soundEngine.playWin() },
               { label: '爆盘遗憾', fn: () => soundEngine.playFail() },

@@ -48,7 +48,7 @@ interface SearchMetrics {
 }
 
 /** 构造精确状态去重 Key（零误撞，保证搜索完备性） */
-function buildStateKey(state: GameState): string {
+export function buildStateKey(state: GameState): string {
   const boardMask = state.tiles
     .map((t) => (t.status === 'board' ? '1' : '0'))
     .join('');
@@ -71,6 +71,9 @@ function buildStateKey(state: GameState): string {
         return `${c.uid}:${c.strictOrderBroken ? 'B' : 'S'}:${unfulfilled.join(',')}`;
       }
       unfulfilled.sort();
+      if (c.type === 'drunk') {
+        return `${c.uid}:${c.extraItemTriggered ? 'E1' : 'E0'}:${unfulfilled.join(',')}`;
+      }
       return `${c.uid}:${unfulfilled.join(',')}`;
     })
     .join(';');

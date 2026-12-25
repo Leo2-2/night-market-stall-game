@@ -1,6 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { soundEngine } from '../audio/soundEngine';
-import { ALL_FOOD_IDS, getFoodsUnlockedAtWeek } from '../data/foodsMeta';
+import {
+  ALL_FOOD_IDS,
+  IMPLEMENTED_FOOD_IDS,
+  getFoodsUnlockedAtWeek,
+} from '../data/foodsMeta';
 import { getStallLevelByStars } from '../data/stallLevels';
 import type {
   FoodId,
@@ -407,8 +411,21 @@ export function getWeekRecord(progress: PlayerProgress, week: number): WeekRecor
   return progress.weekRecords[week];
 }
 
+/**
+ * 判断指定周数是否已解锁：
+ * - 有效周数范围限定为 1~20；
+ * - 第 1 周默认解锁；
+ * - 第 N 周（2 <= N <= 20）需要第 N-1 周至少获得 1 星通关后才能开启。
+ */
+export function isWeekUnlocked(progress: PlayerProgress, week: number): boolean {
+  if (!Number.isInteger(week) || week < 1 || week > 20) return false;
+  if (week === 1) return true;
+  const prevRecord = progress.weekRecords[week - 1];
+  return Boolean(prevRecord?.cleared && prevRecord.bestStars >= 1);
+}
+
 /** 计算当前最推荐出摊的周数（首个未通关周；若全通则返回最后一个开放周） */
-export function getRecommendedWeek(progress: PlayerProgress, maxImplementedWeek = 10): number {
+export function getRecommendedWeek(progress: PlayerProgress, maxImplementedWeek = 20): number {
   const safeMax = Math.max(1, Math.min(20, Math.floor(maxImplementedWeek)));
   for (let week = 1; week <= safeMax; week += 1) {
     if (!progress.weekRecords[week]?.cleared) {
@@ -427,6 +444,38 @@ export function getTotalSoldCount(progress: PlayerProgress): number {
     }
   }
   return total;
+}
+
+/** 获取销量最高的已实装招牌菜（按售出份数降序，同分按 IMPLEMENTED_FOOD_IDS 顺序稳定排序） */
+export function getTopSoldFoods(
+  progress: PlayerProgress,
+  limit = 3
+): { foodId: FoodId; count: number }[] {
+  const safeLimit = Number.isFinite(limit) ? Math.floor(limit) : 3;
+  if (safeLimit <= 0) return [];
+
+  const entries: { foodId: FoodId; count: number; order: number }[] = [];
+  for (let idx = 0; idx < IMPLEMENTED_FOOD_IDS.length; idx += 1) {
+    const foodId = IMPLEMENTED_FOOD_IDS[idx];
+    const rawCount = progress.soldCounts[foodId];
+    const count =
+      typeof rawCount === 'number' && Number.isFinite(rawCount)
+        ? Math.floor(rawCount)
+        : 0;
+    if (count > 0) {
+      entries.push({ foodId, count, order: idx });
+    }
+  }
+
+  entries.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.order - b.order;
+  });
+
+  return entries.slice(0, safeLimit).map(({ foodId, count }) => ({
+    foodId,
+    count,
+  }));
 }
 
 /** React Hook：响应式读取本地存档与操作方法 */

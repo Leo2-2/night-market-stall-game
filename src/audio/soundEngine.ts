@@ -33,6 +33,10 @@ export interface SoundEngine {
   playFoodieComplete(): void;
   /** 探店美食博主完美顺序打卡音效 */
   playBloggerPerfect(): void;
+  /** 微醺拼单大哥追单音效（清脆玻璃酒杯轻碰+爽朗上扬双音） */
+  playDrunkExtra(): void;
+  /** 微醺拼单大哥完单音效（温暖干杯双击+微醺大三和弦） */
+  playDrunkComplete(): void;
   /** 外卖小哥倒计时超时转普通客柔和提示音 */
   playTimerExpired(): void;
   /** 过关收摊收银“叮铃”+欢呼和弦 */
@@ -400,6 +404,47 @@ class WebAudioSoundEngine implements SoundEngine {
           delay: 0.08 + i * 0.052,
         });
       }
+    });
+  }
+
+  /** 微醺拼单大哥追单：清脆玻璃酒杯轻碰 + 爽朗上扬双音 */
+  playDrunkExtra(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // 1. 清脆玻璃酒杯轻碰（高频清透双泛音 + 极短玻璃质感瞬态）
+    this.playNoise(ctx, { filterType: 'highpass', freq: 4200, q: 1.4, gain: 0.045, duration: 0.012 });
+    this.playTone(ctx, { freq: 2489.02, endFreq: 2460, type: 'sine', gain: 0.11, attack: 0.001, duration: 0.22 });
+    this.playTone(ctx, { freq: 3729.31, endFreq: 3690, type: 'sine', gain: 0.05, attack: 0.001, duration: 0.14 });
+    // 2. 爽朗上扬双音（D5 -> A5）
+    this.playTone(ctx, { freq: 587.33, type: 'triangle', gain: 0.14, attack: 0.003, duration: 0.14, delay: 0.07 });
+    this.playTone(ctx, { freq: 880.0, type: 'sine', gain: 0.15, attack: 0.003, duration: 0.26, delay: 0.145 });
+  }
+
+  /** 微醺拼单大哥完单：温暖干杯双击 + 微醺大三和弦 */
+  playDrunkComplete(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // 1. 温暖干杯双击（两次清脆玻璃轻碰）
+    [
+      { delay: 0, base: 1975.53, overtone: 2959.96 },
+      { delay: 0.095, base: 2217.46, overtone: 3322.44 },
+    ].forEach((clink) => {
+      this.playNoise(ctx, { filterType: 'highpass', freq: 3800, q: 1.3, gain: 0.04, duration: 0.012, delay: clink.delay });
+      this.playTone(ctx, { freq: clink.base, type: 'sine', gain: 0.1, attack: 0.001, duration: 0.18, delay: clink.delay });
+      this.playTone(ctx, { freq: clink.overtone, type: 'sine', gain: 0.045, attack: 0.001, duration: 0.12, delay: clink.delay });
+    });
+    // 2. 微醺大三和弦（暖厚 C4 托底 + C5-E5-G5-C6 柔和琶音）
+    this.playTone(ctx, { freq: 261.63, type: 'sine', gain: 0.1, attack: 0.008, duration: 0.42, delay: 0.17 });
+    const warmChord = [523.25, 659.25, 783.99, 1046.5];
+    warmChord.forEach((f, i) => {
+      this.playTone(ctx, {
+        freq: f,
+        type: i === warmChord.length - 1 ? 'sine' : 'triangle',
+        gain: i === warmChord.length - 1 ? 0.12 : 0.1,
+        attack: 0.006,
+        duration: i === warmChord.length - 1 ? 0.46 : 0.3,
+        delay: 0.18 + i * 0.042,
+      });
     });
   }
 

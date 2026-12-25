@@ -12,6 +12,8 @@ export interface FoodCodexModalProps {
   onClose: () => void;
   /** 可选：点击未解锁卡片时跳转对应周数 */
   onGoToWeek?: (week: number) => void;
+  /** 可选：判断目标周数是否已解锁，未解锁时禁用直达按钮 */
+  isWeekUnlocked?: (week: number) => boolean;
 }
 
 type CodexFilter = 'all' | 'unlocked' | 'locked';
@@ -308,6 +310,13 @@ const CODEX_STYLES = `
   font-weight: 800;
 }
 
+.nm-codex-go-btn:disabled {
+  border-color: rgba(201, 207, 232, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(174, 182, 216, 0.65);
+  cursor: not-allowed;
+}
+
 .nm-codex-empty {
   padding: 32px 16px;
   text-align: center;
@@ -327,7 +336,7 @@ const CODEX_STYLES = `
 `;
 
 /**
- * 美食图鉴弹窗（展示当前已实装的 17 道国民夜市小吃，支持状态与分类组合筛选）
+ * 美食图鉴弹窗（展示全 24 道国民夜市小吃，支持状态与分类组合筛选）
  */
 export function FoodCodexModal({
   open,
@@ -335,6 +344,7 @@ export function FoodCodexModal({
   soldCounts,
   onClose,
   onGoToWeek,
+  isWeekUnlocked,
 }: FoodCodexModalProps) {
   const [filter, setFilter] = useState<CodexFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -580,19 +590,26 @@ export function FoodCodexModal({
                         <p className="nm-codex-unlock-tip">
                           第 {food.unlockWeek} 周首通解锁
                         </p>
-                        {onGoToWeek && (
-                          <button
-                            type="button"
-                            className="nm-codex-go-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              soundEngine.playClick();
-                              onGoToWeek(food.unlockWeek);
-                            }}
-                          >
-                            去第 {food.unlockWeek} 周
-                          </button>
-                        )}
+                        {onGoToWeek && (() => {
+                          const canGo = isWeekUnlocked ? isWeekUnlocked(food.unlockWeek) : true;
+                          return (
+                            <button
+                              type="button"
+                              className="nm-codex-go-btn"
+                              disabled={!canGo}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!canGo) return;
+                                soundEngine.playClick();
+                                onGoToWeek(food.unlockWeek);
+                              }}
+                            >
+                              {canGo
+                                ? `去第 ${food.unlockWeek} 周`
+                                : `🔒 需先通第 ${food.unlockWeek - 1} 周`}
+                            </button>
+                          );
+                        })()}
                       </>
                     )}
                   </article>
@@ -603,7 +620,9 @@ export function FoodCodexModal({
         </div>
 
         <footer className="nm-codex-footer">
-          第二阶段下半程将陆续上新至 24 道国民夜市小吃，敬请期待
+          {unlockedCount >= totalCount
+            ? `🎉 太强啦！${totalCount} 道国民夜市小吃图鉴已全部集齐！`
+            : `${totalCount} 道国民夜市小吃图鉴已全部收录`}
         </footer>
       </div>
     </div>

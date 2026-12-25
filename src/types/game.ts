@@ -124,6 +124,8 @@ export interface CustomerOrder {
   extraItemOnFinish?: FoodId;
   /** 是否已触发过微醺大哥追单 */
   extraItemTriggered?: boolean;
+  /** 触发微醺追单后切换的台词（可选） */
+  extraLine?: string;
   /** 进场时间戳（ms；在排队区尚未进场时为 0） */
   enteredAtMs: number;
   /** 完成结账时间戳（ms，可选） */

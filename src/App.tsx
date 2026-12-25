@@ -5,6 +5,8 @@ import {
   BLOGGER_STANDEE_IMAGE,
   DELIVERY_AVATAR_IMAGE,
   DELIVERY_STANDEE_IMAGE,
+  DRUNK_AVATAR_IMAGE,
+  DRUNK_STANDEE_IMAGE,
   FOODIE_AVATAR_IMAGE,
   FOODIE_STANDEE_IMAGE,
   NORMAL_AVATAR_IMAGES,
@@ -16,10 +18,16 @@ import { FoodCodexModal } from './components/FoodCodexModal';
 import { GameBoardView } from './components/GameBoardView';
 import { HomeView, type HomeWeekSummary } from './components/HomeView';
 import { ResultModal } from './components/ResultModal';
+import { ShareCardModal, type ShareLatestRun } from './components/ShareCardModal';
 import { StallUpgradeModal } from './components/StallUpgradeModal';
 import { getImplementedWeeks, getWeekConfig } from './data/weeksConfig';
 import { AssetGalleryDev } from './pages/AssetGalleryDev';
-import { syncAudioWithProgress, useProgressStore } from './store/progressStore';
+import {
+  getProgressSnapshot,
+  isWeekUnlocked,
+  syncAudioWithProgress,
+  useProgressStore,
+} from './store/progressStore';
 import type { GameState, RecordClearResult, StallLevel } from './types/game';
 
 type Screen = 'home' | 'game';
@@ -54,6 +62,16 @@ const WEEK_HIGHLIGHT_TAGS: Record<number, string> = {
   8: '7层挑战',
   9: '8层深叠',
   10: '美食博主',
+  11: '烤茄子',
+  12: '生煎包',
+  13: '炒河粉',
+  14: '微醺大哥',
+  15: '拍黄瓜',
+  16: '锅包肉',
+  17: '全24图鉴',
+  18: '不夜城',
+  19: '食神前夜',
+  20: '嘉年华',
 };
 
 function isDevAssetsRoute(): boolean {
@@ -75,25 +93,33 @@ export default function App() {
   const [activeWeek, setActiveWeek] = useState<number>(1);
   const [sessionKey, setSessionKey] = useState<number>(1);
   const [codexOpen, setCodexOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareLatestRun, setShareLatestRun] = useState<ShareLatestRun | undefined>(undefined);
   const [resultData, setResultData] = useState<PendingResult | null>(null);
   const [upgradeModal, setUpgradeModal] = useState<PendingUpgrade | null>(null);
   const [upgradeSeenForResult, setUpgradeSeenForResult] = useState(false);
 
-  // 初始化同步本地音效偏好，并静默预加载/解码全部手绘 WebP 美术资产（防止飞菜与换客首帧闪白）
+  // 初始化同步本地音效偏好，并静默预加载/解码全部 45 张手绘 WebP 美术资产（防止飞菜与换客首帧闪白）
   useEffect(() => {
     syncAudioWithProgress(progress);
-    const assetUrls = [
-      ...Object.values(FOOD_STICKER_IMAGES),
-      ...Object.values(STALL_BACKDROP_IMAGES),
-      ...NORMAL_AVATAR_IMAGES,
-      DELIVERY_AVATAR_IMAGE,
-      FOODIE_AVATAR_IMAGE,
-      BLOGGER_AVATAR_IMAGE,
-      ...NORMAL_STANDEE_IMAGES,
-      DELIVERY_STANDEE_IMAGE,
-      FOODIE_STANDEE_IMAGE,
-      BLOGGER_STANDEE_IMAGE,
-    ].filter((u): u is string => Boolean(u));
+    const assetUrls = Array.from(
+      new Set(
+        [
+          ...Object.values(FOOD_STICKER_IMAGES),
+          ...Object.values(STALL_BACKDROP_IMAGES),
+          ...NORMAL_AVATAR_IMAGES,
+          DELIVERY_AVATAR_IMAGE,
+          FOODIE_AVATAR_IMAGE,
+          BLOGGER_AVATAR_IMAGE,
+          DRUNK_AVATAR_IMAGE,
+          ...NORMAL_STANDEE_IMAGES,
+          DELIVERY_STANDEE_IMAGE,
+          FOODIE_STANDEE_IMAGE,
+          BLOGGER_STANDEE_IMAGE,
+          DRUNK_STANDEE_IMAGE,
+        ].filter((u): u is string => Boolean(u))
+      )
+    );
 
     for (const url of assetUrls) {
       const img = new Image();
@@ -121,6 +147,8 @@ export default function App() {
   );
 
   const handleStartWeek = useCallback((week: number) => {
+    if (!getWeekConfig(week)) return;
+    if (!isWeekUnlocked(getProgressSnapshot(), week)) return;
     soundEngine.unlock();
     setActiveWeek(week);
     setSessionKey((k) => k + 1);
@@ -128,6 +156,8 @@ export default function App() {
     setUpgradeModal(null);
     setUpgradeSeenForResult(false);
     setCodexOpen(false);
+    setShareOpen(false);
+    setShareLatestRun(undefined);
     setScreen('game');
   }, []);
 
@@ -135,6 +165,8 @@ export default function App() {
     setResultData(null);
     setUpgradeModal(null);
     setUpgradeSeenForResult(false);
+    setShareOpen(false);
+    setShareLatestRun(undefined);
     setSessionKey((k) => k + 1);
   }, []);
 
@@ -142,6 +174,8 @@ export default function App() {
     setResultData(null);
     setUpgradeModal(null);
     setUpgradeSeenForResult(false);
+    setShareOpen(false);
+    setShareLatestRun(undefined);
     setScreen('home');
   }, []);
 
@@ -304,8 +338,17 @@ export default function App() {
             initialSelectedWeek={activeWeek}
             onStartWeek={handleStartWeek}
             onOpenCodex={() => setCodexOpen(true)}
+            onOpenShareCard={() => {
+              setShareLatestRun(undefined);
+              setShareOpen(true);
+            }}
             onToggleSound={handleToggleSound}
-            onResetProgress={() => resetProgress({ preserveAudio: true })}
+            onResetProgress={() => {
+              resetProgress({ preserveAudio: true });
+              setActiveWeek(1);
+              setShareOpen(false);
+              setShareLatestRun(undefined);
+            }}
           />
         ) : (
           <GameBoardView
@@ -330,6 +373,7 @@ export default function App() {
         soldCounts={progress.soldCounts}
         onClose={() => setCodexOpen(false)}
         onGoToWeek={handleGoToWeekFromCodex}
+        isWeekUnlocked={(week) => isWeekUnlocked(progress, week)}
       />
 
       <ResultModal
@@ -352,6 +396,19 @@ export default function App() {
         onRetry={handleRestart}
         onBackHome={handleResultBackHome}
         onViewUpgrade={handleResultViewUpgrade}
+        onOpenShareCard={
+          resultData?.status === 'won' && resultData.scoreBreakdown
+            ? () => {
+                setShareLatestRun({
+                  week: resultData.week,
+                  weekTitle: resultData.weekTitle,
+                  stars: resultData.scoreBreakdown!.stars,
+                  score: resultData.scoreBreakdown!.total,
+                });
+                setShareOpen(true);
+              }
+            : undefined
+        }
       />
 
       <StallUpgradeModal
@@ -367,6 +424,13 @@ export default function App() {
               ? '回主界面看看新摊位！'
               : '太棒啦，继续查看结算'
         }
+      />
+
+      <ShareCardModal
+        open={shareOpen}
+        progress={progress}
+        latestRun={shareLatestRun}
+        onClose={() => setShareOpen(false)}
       />
     </div>
   );
